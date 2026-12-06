@@ -48,9 +48,15 @@ Con las dos claves, en **Mi perfil → Dónde buscar → Modelos de IA** se pued
   - buscar ofertas: de 2 a 5 centavos de dólar por área con Claude Haiku;
   - analizar y adaptar un CV: de 10 a 20 centavos con Claude Sonnet.
 
+## Ahorro de costos
+
+- Cada área se busca en la web como máximo una vez cada 6 horas, salvo que el usuario marque buscar de nuevo.
+- Las ofertas repetidas, detectadas por enlace o por empresa y puesto, y las de títulos excluidos se descartan antes de pasar por la IA.
+- El CV va en caché de prompts al analizar y redactar. En Claude esa parte se cobra a una fracción del precio; en Gemini el caché es automático.
+
 ## Privacidad y seguridad
 
-- Perfiles, CV, respuestas y API key se guardan en el `localStorage` del navegador del usuario.
+- Perfiles, CV, respuestas y claves se guardan en el navegador del usuario: en IndexedDB, o en `localStorage` si el navegador no la permite.
 - El CV solo se envía a la IA elegida: `api.anthropic.com` o `generativelanguage.googleapis.com`. La página tiene una política de seguridad (CSP) que no le permite conectarse a otros sitios, salvo las tres bolsas de empleo.
 - En computadoras compartidas conviene desmarcar «Recordar la clave». Así la clave se borra al cerrar el navegador.
 - Para llevar un perfil a otra computadora, se usa **Mi perfil → Exportar respaldo** y luego **Importar respaldo** en la otra computadora.

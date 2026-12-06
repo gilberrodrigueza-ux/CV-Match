@@ -164,11 +164,17 @@ export const MODALIDADES = [
 
 export const REGIONES = ["LATAM", "Norteamérica", "Europa", "Asia-Pacífico", "África y Medio Oriente"];
 
+export const nombreArea = a => typeof a === "string" ? a : a.nombre;
+
 export function areasDe(perfil) {
   const campo = CAMPOS[perfil.campo];
   const base = campo ? campo.areas.filter(a => (perfil.areas || []).includes(a.nombre)) : [];
-  const propias = (perfil.areasPropias || []).map(n => ({
-    nombre: n, remoto: true, consulta: n, terminos: n.toLowerCase().split(/[,/]| y | and /).map(s => s.trim()).filter(s => s.length > 2),
-  }));
+  const propias = (perfil.areasPropias || []).map(n => typeof n === "string" ? {
+    nombre: n, remoto: true, consulta: n, terminos: n.toLowerCase().split(/[,/()]| y | and /).map(s => s.trim()).filter(s => s.length > 2),
+  } : {
+    remoto: true, ...n,
+    consulta: n.consulta || (n.terminos || []).slice(0, 5).join(" OR ") || n.nombre,
+    terminos: n.terminos && n.terminos.length ? n.terminos : [n.nombre.toLowerCase()],
+  });
   return [...base, ...propias];
 }

@@ -19,6 +19,11 @@ ESTILO HUMANO (el CV no debe sonar generado por IA):
 - Frases de longitud variada, sin la misma estructura repetida en todos los bullets.
 - Nada de adjetivos vacíos; deja que los hechos hablen.`;
 
+/** Bloque fijo con el CV: se envía como contexto en caché para el análisis y la redacción. */
+export function contextoCV(p) {
+  return `=== CV BASE DEL CANDIDATO (fuente de verdad) ===\n${p.cvTexto}\n=== FIN DEL CV BASE ===`;
+}
+
 export function hoy() { return new Date().toISOString().slice(0, 10); }
 
 export function reglaElegibilidad(p) {
@@ -107,7 +112,7 @@ ${(o.resumen || o.descripcion || "").slice(0, 700)}`).join("\n\n");
   return `Perfil del candidato:
 ${p.resumenCV || p.cvTexto.slice(0, 3000)}
 Nivel: ${p.seniority || "?"} · Idiomas: ${p.idiomas || "?"}
-Áreas que busca: ${[...(p.areas || []), ...(p.areasPropias || [])].join(", ")}
+Áreas que busca: ${[...(p.areas || []), ...(p.areasPropias || []).map(a => typeof a === "string" ? a : a.nombre)].join(", ")}
 
 ${reglaElegibilidad(p)}
 
@@ -134,7 +139,7 @@ export function promptAnalisis(p, jd, hechos) {
 ${jd}
 
 === CV BASE ===
-${p.cvTexto}
+(Está al inicio de tus instrucciones, en "CV BASE DEL CANDIDATO".)
 
 === HECHOS CONFIRMADOS POR EL CANDIDATO (cuentan como evidencia, pero NO están escritos en el CV) ===
 ${hechos || "(ninguno)"}
@@ -205,7 +210,7 @@ Red flags: ${(analisis.red_flags || []).map(r => r.flag).join("; ")}
 Sugerencias: ${(analisis.sugerencias || []).join("; ")}
 
 === CV BASE (fuente de verdad) ===
-${p.cvTexto}
+(Está al inicio de tus instrucciones, en "CV BASE DEL CANDIDATO".)
 
 === HECHOS CONFIRMADOS POR EL CANDIDATO (fuente de verdad adicional) ===
 ${hechos || "(ninguno)"}

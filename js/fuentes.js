@@ -63,7 +63,7 @@ async function traerJSON(url, ms = 15000) {
   } finally { clearTimeout(t); }
 }
 
-function coincideTitulo(titulo, area) {
+export function coincideTitulo(titulo, area) {
   const t = " " + (titulo || "").toLowerCase() + " ";
   return (area.terminos || []).some(x => t.includes(x.toLowerCase()));
 }
@@ -116,14 +116,28 @@ export async function buscarEnBolsas(bolsas, area, perfil) {
     try { return await FUNCIONES[b](area); }
     catch (e) { errores.push(`${b}: ${e.message || "sin respuesta"}`); return []; }
   }));
-  const excluir = (perfil.excluir || "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
   const hace45 = Date.now() - 45 * 864e5;
   const ofertas = res.flat().filter(o =>
     coincideTitulo(o.titulo, area)
-    && !excluir.some(x => (o.titulo || "").toLowerCase().includes(x))
+    && !tituloExcluido(o.titulo, perfil)
     && ubicacionSirve(o.ubicacion, perfil) !== false
     && (!o.fecha || Date.parse(o.fecha) > hace45 || isNaN(Date.parse(o.fecha))));
   return { ofertas, errores };
+}
+
+const normal = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Clave para detectar la misma oferta publicada en varios sitios: empresa + puesto normalizados. */
+export function claveEmpresaPuesto(o) {
+  const emp = normal(o.empresa).replace(/\(.*?\)/g, "").replace(/\b(inc|llc|ltd|s\.?a|corp|corporation|gmbh|co)\b\.?/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const pue = normal(o.titulo).replace(/\(.*?\)|\[.*?\]/g, "").replace(/\b(remote|remoto|hybrid|hibrido|latam|100%)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return emp && pue ? emp + "|" + pue : "";
+}
+
+/** true si el título contiene alguna palabra que el usuario pidió excluir. */
+export function tituloExcluido(titulo, perfil) {
+  const t = normal(titulo);
+  return (perfil.excluir || "").split(",").map(x => normal(x).trim()).filter(Boolean).some(x => t.includes(x));
 }
 
 export function claveOferta(o) {

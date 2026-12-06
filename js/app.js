@@ -1,8 +1,8 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe } from "./catalogo.js";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js";
 import * as A from "./almacen.js";
 import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js";
 import * as P from "./prompts.js";
-import { BOLSAS, buscarEnBolsas, claveOferta } from "./fuentes.js";
+import { BOLSAS, buscarEnBolsas, claveOferta, claveEmpresaPuesto, tituloExcluido } from "./fuentes.js";
 import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js";
 
 // ---------------------------------------------------------------- utilidades
@@ -342,7 +342,7 @@ function pasoAreas(c, b) {
       <div class="chips">${campo.areas.map(a => `<label class="chip ${b.areas.includes(a.nombre) ? "elegida" : ""}">
         <input type="checkbox" value="${esc(a.nombre)}" ${b.areas.includes(a.nombre) ? "checked" : ""}>${esc(a.nombre)}${a.remoto ? "" : ' <small title="Suele ser presencial">· presencial</small>'}</label>`).join("")}</div>` : ""}
     <label class="campo"><span>Otras áreas o puestos que quieras buscar <small>(separados por coma)</small></span>
-      <input id="propias" value="${esc((b.areasPropias || []).join(", "))}" placeholder="Ej. Capacity Planning Engineer, Technical Account Manager"></label>`;
+      <input id="propias" value="${esc((b.areasPropias || []).map(nombreArea).join(", "))}" placeholder="Ej. Capacity Planning Engineer, Technical Account Manager"></label>`;
   $$('input[name="campo"]').forEach(r => r.onchange = () => {
     if (b.campo !== r.value) b.areas = [];
     b.campo = r.value; pasoAreas(c, b);
@@ -351,7 +351,10 @@ function pasoAreas(c, b) {
     b.areas = $$(".chips input:checked").map(x => x.value);
     ch.parentElement.classList.toggle("elegida", ch.checked);
   });
-  $("#propias").oninput = e => { b.areasPropias = e.target.value.split(",").map(s => s.trim()).filter(Boolean).slice(0, 8); };
+  $("#propias").oninput = e => {
+    const previas = new Map((b.areasPropias || []).map(a => [nombreArea(a), a]));
+    b.areasPropias = e.target.value.split(",").map(s => s.trim()).filter(Boolean).slice(0, 8).map(n => previas.get(n) || n);
+  };
 }
 
 function pasoDonde(c, b) {
@@ -390,12 +393,13 @@ function pasoDonde(c, b) {
 }
 
 function seccionCuenta() {
-  const kb = Math.round(A.usoAlmacen() / 1024);
+  const uso = A.usoAlmacen();
+  const kb = Math.round(uso.bytes / 1024);
   return `<section class="tarjeta">
     <h2>Respaldo, gastos y datos</h2>
     <p>Gasto estimado con este perfil: <strong>${dinero(perfil.gasto.usd)}</strong> en ${perfil.gasto.llamadas} llamadas a la IA y ${perfil.gasto.busquedas} búsquedas web.
       El gasto real lo ves en <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">console.anthropic.com</a> (Claude) o en <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener">aistudio.google.com</a> (Gemini).</p>
-    <p>Respuestas guardadas sobre tu experiencia: <strong>${perfil.hechos.length}</strong>. Espacio usado en este navegador: ${kb} KB.</p>
+    <p>Respuestas guardadas sobre tu experiencia: <strong>${perfil.hechos.length}</strong>. Espacio usado en este navegador: ${kb} KB (${uso.tipo}).</p>
     <div class="acciones">
       <button class="secundario" id="exportar">Exportar respaldo</button>
       <button class="secundario" id="ver-hechos">Ver mis respuestas guardadas</button>
@@ -443,6 +447,7 @@ function vistaBuscar() {
         <label class="chip elegida"><input type="checkbox" id="b-web" checked>Búsqueda web con IA <small>(LinkedIn, Indeed, portales de empresas…)</small></label>
         ${BOLSAS.map(x => `<label class="chip ${remoto ? "elegida" : ""}"><input type="checkbox" class="b-bolsa" value="${x.id}" ${remoto ? "checked" : ""}>${x.nombre} <small>(remoto)</small></label>`).join("")}
       </div>
+      <label class="check"><input type="checkbox" id="b-forzar"> Buscar en la web también las áreas buscadas hace menos de ${perfil.horasEntreBusquedas || 6} horas <small>(si no, se omiten para no pagar dos veces por lo mismo)</small></label>
       <p class="nota">Búsqueda web con ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])}. ${proveedorDe(perfil.modeloBusqueda) === "gemini"
         ? "En la capa gratis de Gemini no tiene costo, pero tiene límites diarios."
         : `Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa (${areas.length} áreas).`} Las bolsas de empleo remoto son gratis.</p>
@@ -482,13 +487,21 @@ async function buscar() {
   const prog = $("#progreso"); prog.hidden = false; prog.innerHTML = "";
   const paso = t => { const li = document.createElement("li"); li.textContent = t; prog.appendChild(li); return li; };
 
+  const forzar = $("#b-forzar").checked;
+  const horas = perfil.horasEntreBusquedas || 6;
+  perfil.ultimaBusquedaArea = perfil.ultimaBusquedaArea || {};
+  // Duplicados: por enlace y por empresa + puesto (la misma oferta suele estar en LinkedIn, Indeed y el portal de la empresa)
   const conocidas = new Set([...perfil.vistas, ...perfil.ofertas.map(o => o.clave)]);
+  for (const o of perfil.ofertas) { const k = claveEmpresaPuesto(o); if (k) conocidas.add(k); }
   const nuevas = [];
+  let repetidas = 0, excluidas = 0;
   const agregar = (lista, area) => {
     for (const o of lista) {
-      const clave = claveOferta(o);
-      if (!o.titulo || conocidas.has(clave)) continue;
-      conocidas.add(clave);
+      const clave = claveOferta(o), clave2 = claveEmpresaPuesto(o);
+      if (!o.titulo) continue;
+      if (conocidas.has(clave) || (clave2 && conocidas.has(clave2))) { repetidas++; continue; }
+      if (tituloExcluido(o.titulo, perfil)) { excluidas++; continue; }
+      conocidas.add(clave); if (clave2) conocidas.add(clave2);
       nuevas.push({ ...o, clave, area: area.nombre, id: A.nuevoId(), encontrada: new Date().toISOString() });
     }
   };
@@ -503,7 +516,11 @@ async function buscar() {
         const antes = nuevas.length; agregar(ofertas, area);
         li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en bolsas remotas` + (errores.length ? ` (sin respuesta: ${errores.map(e => e.split(":")[0]).join(", ")})` : "");
       }
-      if (usarWeb) {
+      const ultima = perfil.ultimaBusquedaArea[area.nombre];
+      const hace = ultima ? (Date.now() - Date.parse(ultima)) / 36e5 : Infinity;
+      if (usarWeb && !forzar && hace < horas) {
+        paso(`${area.nombre}: búsqueda web omitida (ya se buscó hace ${hace < 1 ? "menos de 1 hora" : Math.floor(hace) + " h"})`);
+      } else if (usarWeb) {
         const li = paso(`${area.nombre}: buscando en la web con IA (puede tardar 1 minuto)…`);
         try {
           const r = await llamarJSON({
@@ -512,6 +529,7 @@ async function buscar() {
           });
           const lista = ((r.json && r.json.ofertas) || []).filter(o => urlSegura(o.url));
           const antes = nuevas.length; agregar(lista, area);
+          perfil.ultimaBusquedaArea[area.nombre] = new Date().toISOString();
           li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en la web`;
         } catch (e) {
           if (e.name === "AbortError") throw e;
@@ -522,6 +540,7 @@ async function buscar() {
       }
     }
 
+    if (repetidas || excluidas) paso(`Se omitieron ${repetidas} ofertas repetidas o ya vistas y ${excluidas} con títulos excluidos (sin costo).`);
     if (nuevas.length) {
       const li = paso(`Evaluando ${nuevas.length} ofertas contra tu CV…`);
       for (let i = 0; i < nuevas.length; i += 12) {
@@ -545,6 +564,7 @@ async function buscar() {
     }
   } catch (e) { manejarError(e); }
   finally {
+    guardar();
     if (nuevas.length) {
       // Las no elegibles se guardan igual, pero ocultas por defecto
       nuevas.sort((a, b) => (b.puntaje ?? -1) - (a.puntaje ?? -1));
@@ -689,7 +709,7 @@ async function analizar(s) {
   const est = $("#a-estado"); est.className = "nota"; est.textContent = "Analizando como lo haría un reclutador (30-60 segundos)…";
   try {
     const r = await llamarJSON({
-      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_RECLUTADOR, maxTokens: 6000,
+      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_RECLUTADOR, contexto: P.contextoCV(perfil), maxTokens: 6000,
       mensaje: P.promptAnalisis(perfil, textoOferta(o), textoHechos()), alGastar: gastar,
     });
     s.analisis = r.json;
@@ -775,7 +795,7 @@ async function generar(s) {
   try {
     const jd = textoOferta(s.oferta);
     const r = await llamarJSON({
-      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_REDACTOR, maxTokens: 12000,
+      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_REDACTOR, contexto: P.contextoCV(perfil), maxTokens: 12000,
       mensaje: P.promptReescritura(perfil, jd, s.analisis, textoHechos(), idioma, paginas), alGastar: gastar,
     });
     const res = r.json;
@@ -871,4 +891,5 @@ function vistaHistorial(id) {
 }
 
 // ---------------------------------------------------------------- arranque
+await A.iniciar();
 enrutar();

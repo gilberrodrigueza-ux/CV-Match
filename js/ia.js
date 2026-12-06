@@ -6,10 +6,11 @@ const URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta";
 
 // Precios por millón de tokens (USD), para estimar el gasto. Gemini: precio de la capa de pago
 // (en la capa gratis no se cobra). Búsqueda web: Claude USD 10/1000, Google USD 14/1000.
+// cw = escritura en caché de prompts, cr = lectura de caché (Claude).
 const PRECIOS = {
-  "claude-haiku-5-5": { in: 0.10, out: 0.50 },
-  "claude-sonnet-5-5": { in: 2, out: 10 },
-  "claude-opus-5-5": { in: 4, out: 20 },
+  "claude-haiku-5-5": { in: 0.10, out: 0.50, cw: 0.125, cr: 0.01 },
+  "claude-sonnet-5-5": { in: 2, out: 10, cw: 2.5, cr: 0.10 },
+  "claude-opus-5-5": { in: 4, out: 20, cw: 5, cr: 0.20 },
   "gemini-flash-lite-latest": { in: 0.10, out: 0.40 },
   "gemini-flash-latest": { in: 0.30, out: 2.50 },
   "gemini-pro-latest": { in: 2, out: 12 },
@@ -97,22 +98,27 @@ export async function llamar(o) {
   }
   const r = proveedor === "gemini" ? await llamarGemini(o) : await llamarClaude(o);
   const p = PRECIOS[o.modelo] || { in: 2, out: 10 };
-  r.costo = r.uso.input_tokens / 1e6 * p.in + r.uso.output_tokens / 1e6 * p.out + r.uso.busquedas * PRECIO_BUSQUEDA[proveedor];
+  r.costo = r.uso.input_tokens / 1e6 * p.in + r.uso.output_tokens / 1e6 * p.out
+    + (r.uso.cache_escritura || 0) / 1e6 * (p.cw ?? p.in) + (r.uso.cache_lectura || 0) / 1e6 * (p.cr ?? p.in)
+    + r.uso.busquedas * PRECIO_BUSQUEDA[proveedor];
   if (o.alGastar) o.alGastar(r.costo, r.uso.busquedas);
   return r;
 }
 
-async function llamarClaude({ perfil, modelo, sistema, mensaje, maxTokens = 4000, herramientas, senal }) {
+async function llamarClaude({ perfil, modelo, sistema, contexto, mensaje, maxTokens = 4000, herramientas, senal }) {
   const mensajes = [{ role: "user", content: mensaje }];
   const tools = (herramientas || []).map(h => h === "busqueda"
     ? { type: "web_search_20250305", name: "web_search", max_uses: 5 }
     : { type: "web_fetch_20250910", name: "web_fetch", max_uses: 2, max_content_tokens: 15000 });
   let contenido = [];
-  const uso = { input_tokens: 0, output_tokens: 0, busquedas: 0 };
+  const uso = { input_tokens: 0, output_tokens: 0, busquedas: 0, cache_escritura: 0, cache_lectura: 0 };
 
   for (let vuelta = 0; vuelta < 4; vuelta++) {
     const cuerpo = { model: modelo, max_tokens: maxTokens, messages: mensajes, thinking: { type: "disabled" } };
-    if (sistema) cuerpo.system = sistema;
+    // El contexto (el CV) va primero y marcado para caché: el análisis y la redacción de la misma
+    // oferta lo reutilizan y esa parte se cobra a una fracción del precio.
+    if (contexto) cuerpo.system = [{ type: "text", text: contexto, cache_control: { type: "ephemeral" } }, ...(sistema ? [{ type: "text", text: sistema }] : [])];
+    else if (sistema) cuerpo.system = sistema;
     if (tools.length) cuerpo.tools = tools;
     const datos = await pedir(URL_CLAUDE, {
       method: "POST",
@@ -125,7 +131,9 @@ async function llamarClaude({ perfil, modelo, sistema, mensaje, maxTokens = 4000
       body: JSON.stringify(cuerpo),
     }, errorClaude, senal);
     const u = datos.usage || {};
-    uso.input_tokens += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+    uso.input_tokens += u.input_tokens || 0;
+    uso.cache_escritura += u.cache_creation_input_tokens || 0;
+    uso.cache_lectura += u.cache_read_input_tokens || 0;
     uso.output_tokens += u.output_tokens || 0;
     uso.busquedas += (u.server_tool_use && u.server_tool_use.web_search_requests) || 0;
     contenido = contenido.concat(datos.content || []);
@@ -141,14 +149,16 @@ async function llamarClaude({ perfil, modelo, sistema, mensaje, maxTokens = 4000
   return { texto, uso };
 }
 
-async function llamarGemini({ perfil, modelo, sistema, mensaje, maxTokens = 4000, herramientas, senal, json }) {
+async function llamarGemini({ perfil, modelo, sistema, contexto, mensaje, maxTokens = 4000, herramientas, senal, json }) {
   const tools = (herramientas || []).map(h => h === "busqueda" ? { google_search: {} } : { url_context: {} });
   // Los modelos de Gemini "piensan" y esos tokens cuentan dentro del límite de salida: se da margen extra.
   const cuerpo = {
     contents: [{ role: "user", parts: [{ text: mensaje }] }],
     generationConfig: { maxOutputTokens: Math.max(maxTokens * 2, 8192), temperature: 0.4 },
   };
-  if (sistema) cuerpo.systemInstruction = { parts: [{ text: sistema }] };
+  // Gemini guarda en caché automáticamente el inicio repetido de la solicitud (el CV va primero).
+  const sis = [contexto, sistema].filter(Boolean).join("\n\n");
+  if (sis) cuerpo.systemInstruction = { parts: [{ text: sis }] };
   if (tools.length) cuerpo.tools = tools;
   else if (json) cuerpo.generationConfig.responseMimeType = "application/json";
 
@@ -180,7 +190,7 @@ export async function llamarJSON(opciones) {
   if (json !== null) return { ...r, json };
   // Segundo intento: pedir que repare la salida, con el modelo barato del mismo proveedor.
   const r2 = await llamar({
-    ...opciones, herramientas: undefined, json: true,
+    ...opciones, herramientas: undefined, contexto: undefined, json: true,
     sistema: "Conviertes texto a JSON válido. Respondes SOLO con el JSON.",
     mensaje: "Devuelve solo el JSON válido contenido en este texto, sin comentarios:\n\n" + r.texto.slice(0, 30000),
     modelo: modeloBarato(opciones.perfil, proveedorDe(opciones.modelo)),
