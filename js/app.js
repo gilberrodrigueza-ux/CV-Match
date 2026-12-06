@@ -1,6 +1,6 @@
 import { CAMPOS, MODALIDADES, REGIONES, areasDe } from "./catalogo.js";
 import * as A from "./almacen.js";
-import { llamar, llamarJSON, probarClave, herramientaBusqueda, herramientaFetch, MODELOS, ErrorIA } from "./ia.js";
+import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js";
 import * as P from "./prompts.js";
 import { BOLSAS, buscarEnBolsas, claveOferta } from "./fuentes.js";
 import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js";
@@ -71,7 +71,7 @@ window.addEventListener("hashchange", enrutar);
 function pintarCuenta() {
   const c = $("#cuenta");
   if (!perfil) { c.innerHTML = ""; return; }
-  c.innerHTML = `<span class="gasto" title="Gasto estimado en la API de Anthropic con este perfil">${dinero(perfil.gasto.usd)}</span>
+  c.innerHTML = `<span class="gasto" title="Gasto estimado en la IA con este perfil (Claude y Gemini)">${dinero(perfil.gasto.usd)}</span>
     <button class="boton-perfil" id="cambiar-perfil" title="Cambiar de perfil">${esc(perfil.alias || perfil.nombre || "Perfil")} ▾</button>`;
   $("#cambiar-perfil").onclick = () => { A.cerrarPerfil(); ir("inicio"); };
 }
@@ -96,13 +96,13 @@ function vistaInicio() {
     </div>
   </section>
   <section class="pasos-info">
-    <div><h3>1. Tu clave de IA</h3><p>Usas tu propia API key de Anthropic. Pagas solo lo que usas: buscar ofertas cuesta centavos y adaptar un CV, unos 10 a 20 centavos de dólar.</p></div>
+    <div><h3>1. Tu clave de IA</h3><p>Usas tu propia clave de Claude (Anthropic) o de Gemini (Google), o las dos. Pagas solo lo que usas: buscar ofertas cuesta centavos y adaptar un CV, unos 10 a 20 centavos de dólar. Gemini tiene una capa gratis con límites.</p></div>
     <div><h3>2. Tu CV y tus áreas</h3><p>Subes tu CV en PDF o Word y eliges las áreas de trabajo y los países o modalidades que te interesan.</p></div>
     <div><h3>3. Buscar y adaptar</h3><p>Buscas ofertas en la web y en bolsas de empleo remoto, y generas un CV en Word o PDF para cada postulación.</p></div>
   </section>
   <section class="nota-privacidad">
     <h3>Privacidad</h3>
-    <p>No hay cuentas ni servidor: tus perfiles, tu CV y tu clave se guardan solo en este navegador. Si usas una computadora compartida, al crear el perfil elige no recordar la clave. Para usar tu perfil en otra computadora, expórtalo desde «Mi perfil» e impórtalo allá.</p>
+    <p>No hay cuentas ni servidor: tus perfiles, tu CV y tus claves se guardan solo en este navegador. Si usas una computadora compartida, al crear el perfil elige no recordar la clave. Para usar tu perfil en otra computadora, expórtalo desde «Mi perfil» e impórtalo allá.</p>
   </section>`;
   $$(".perfil-item").forEach(b => b.onclick = () => { A.activarPerfil(b.dataset.id); ir("buscar"); });
   $("#nuevo").onclick = () => { A.cerrarPerfil(); ir("asistente"); };
@@ -113,13 +113,13 @@ function vistaInicio() {
       const p = A.importarPerfil(await f.text());
       A.activarPerfil(p.id);
       aviso("Perfil importado.");
-      ir(p.apiKey ? "buscar" : "perfil");
+      ir(p.apiKey || p.geminiKey ? "buscar" : "perfil");
     } catch (err) { aviso(err.message, "error"); }
   };
 }
 
 // ---------------------------------------------------------------- asistente (crear y editar perfil)
-const PASOS = ["Clave de IA", "Tu CV", "Tus datos", "Áreas de trabajo", "Dónde buscar"];
+const PASOS = ["Claves de IA", "Tu CV", "Tus datos", "Áreas de trabajo", "Dónde buscar"];
 
 function vistaAsistente() {
   const editando = !!perfil;
@@ -166,6 +166,7 @@ function pintarAsistente(b, paso, editando) {
       if (err) { aviso(err, "error"); pintarAsistente(b, i, editando); return; }
     }
     if (!b.alias) b.alias = (b.nombre || "Mi perfil").split(" ")[0];
+    ajustarModelos(b);
     perfil = b;
     if (!A.guardarPerfil(perfil)) return;
     A.activarPerfil(perfil.id);
@@ -178,7 +179,9 @@ function pintarAsistente(b, paso, editando) {
 }
 
 function validarPaso(paso, b) {
-  if (paso === 0 && !/^sk-ant-/.test(b.apiKey || "")) return "Pega una API key de Anthropic válida (empieza con sk-ant-).";
+  if (paso === 0 && !b.apiKey && !b.geminiKey) return "Pega al menos una clave: la de Anthropic (Claude) o la de Google (Gemini).";
+  if (paso === 0 && b.apiKey && !/^sk-ant-/.test(b.apiKey)) return "La clave de Anthropic debe empezar con sk-ant-.";
+  if (paso === 0 && b.geminiKey && b.geminiKey.length < 30) return "La clave de Google parece incompleta.";
   if (paso === 1 && (b.cvTexto || "").trim().length < 200) return "Sube tu CV o pega su texto (parece demasiado corto).";
   if (paso === 2 && !(b.nombre || "").trim()) return "Escribe tu nombre completo.";
   if (paso === 2 && !(b.pais || "").trim()) return "Indica el país donde vives: se usa para saber a qué ofertas puedes aplicar.";
@@ -195,25 +198,54 @@ function campoTexto(id, rotulo, valor, o = {}) {
 
 function pasoClave(c, b) {
   c.innerHTML = `
-    <h2>Tu clave de la API de Anthropic</h2>
-    <p>CV Match usa Claude, la IA de Anthropic, con <strong>tu propia clave</strong>. Así pagas solo lo que usas y nadie más ve tus datos.</p>
-    <ol class="instrucciones">
-      <li>Entra a <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> y crea una cuenta.</li>
-      <li>En <strong>Billing</strong>, carga saldo (con USD 5 alcanza para mucho).</li>
-      <li>En <strong>API Keys</strong>, pulsa <em>Create Key</em> y copia la clave.</li>
-    </ol>
-    ${campoTexto("clave", "API key", b.apiKey, { tipo: "password", ph: "sk-ant-...", auto: "off" })}
+    <h2>Tus claves de IA</h2>
+    <p>CV Match funciona con <strong>tu propia clave</strong> de una de estas IA, o de las dos. Así pagas solo lo que usas y nadie más ve tus datos. Con las dos puedes, por ejemplo, buscar ofertas con Gemini y escribir el CV con Claude.</p>
+    <div class="dos-col">
+      <div class="bloque-clave">
+        <h3>Claude (Anthropic) <small>— recomendado para escribir el CV</small></h3>
+        <ol class="instrucciones">
+          <li>Entra a <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> y crea una cuenta.</li>
+          <li>En <strong>Billing</strong>, carga saldo (con USD 5 alcanza para mucho).</li>
+          <li>En <strong>API Keys</strong>, pulsa <em>Create Key</em> y copia la clave.</li>
+        </ol>
+        ${campoTexto("clave", "Clave de Anthropic", b.apiKey, { tipo: "password", ph: "sk-ant-..." })}
+        <div class="acciones"><button class="secundario" id="probar-claude">Probar</button><span id="res-claude" class="nota"></span></div>
+      </div>
+      <div class="bloque-clave">
+        <h3>Gemini (Google) <small>— tiene capa gratis</small></h3>
+        <ol class="instrucciones">
+          <li>Entra a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> con tu cuenta de Google.</li>
+          <li>Pulsa <strong>Create API key</strong> y cópiala.</li>
+          <li>Opcional: activa la facturación para límites más altos y modelos Pro.</li>
+        </ol>
+        ${campoTexto("clave-gemini", "Clave de Google", b.geminiKey, { tipo: "password", ph: "AIza..." })}
+        <div class="acciones"><button class="secundario" id="probar-gemini">Probar</button><span id="res-gemini" class="nota"></span></div>
+      </div>
+    </div>
+    <p class="aviso-privacidad">Importante: en la <strong>capa gratis de Gemini</strong>, Google puede usar lo que envías (incluido tu CV) para mejorar sus productos y personas pueden revisarlo. Si te preocupa, activa la facturación en Google AI Studio o usa Claude, que no entrena con los datos de su API.</p>
     <label class="check"><input type="checkbox" id="recordar" ${b.recordarClave ? "checked" : ""}>
-      Recordar la clave en este navegador <small>(desmárcalo en computadoras compartidas: se borrará al cerrar el navegador)</small></label>
-    <div class="acciones"><button class="secundario" id="probar">Probar la clave</button><span id="res-prueba" class="nota"></span></div>`;
-  $("#clave").oninput = e => { b.apiKey = e.target.value.trim(); };
+      Recordar las claves en este navegador <small>(desmárcalo en computadoras compartidas: se borrarán al cerrar el navegador)</small></label>`;
+  $("#clave").oninput = e => { b.apiKey = e.target.value.trim(); ajustarModelos(b); };
+  $("#clave-gemini").oninput = e => { b.geminiKey = e.target.value.trim(); ajustarModelos(b); };
   $("#recordar").onchange = e => { b.recordarClave = e.target.checked; };
-  $("#probar").onclick = async () => {
-    const r = $("#res-prueba");
-    r.textContent = "Probando…";
-    try { await probarClave(b); r.textContent = "✓ La clave funciona."; r.className = "nota ok"; }
-    catch (e) { r.textContent = e.message; r.className = "nota error"; }
+  const probar = async (prov, salida) => {
+    const r = $(salida);
+    if (!tieneClave(b, prov)) { r.textContent = "Pega primero la clave."; r.className = "nota error"; return; }
+    r.textContent = "Probando…"; r.className = "nota";
+    try {
+      const res = await probarClave(b, prov);
+      r.textContent = "✓ La clave funciona." + (res.faltan.length ? ` (No disponible con tu clave: ${res.faltan.join(", ")})` : "");
+      r.className = "nota ok";
+    } catch (e) { r.textContent = e.message; r.className = "nota error"; }
   };
+  $("#probar-claude").onclick = () => probar("claude", "#res-claude");
+  $("#probar-gemini").onclick = () => probar("gemini", "#res-gemini");
+}
+
+// Si un modelo elegido es de un proveedor sin clave, lo cambia por el equivalente del otro.
+function ajustarModelos(b) {
+  if (!tieneClave(b, proveedorDe(b.modeloBusqueda))) b.modeloBusqueda = b.apiKey ? "claude-haiku-5-5" : "gemini-flash-latest";
+  if (!tieneClave(b, proveedorDe(b.modeloRedaccion))) b.modeloRedaccion = b.apiKey ? "claude-sonnet-5-5" : "gemini-flash-latest";
 }
 
 function pasoCV(c, b) {
@@ -254,7 +286,7 @@ async function leerCVconIA(b, est) {
   try {
     const campos = Object.entries(CAMPOS).map(([k, v]) => `${k} (${v.nombre})`).join(", ");
     const r = await llamarJSON({
-      perfil: b, modelo: "claude-haiku-5-5", sistema: P.SISTEMA_LECTOR, maxTokens: 1500,
+      perfil: b, modelo: modeloBarato(b), sistema: P.SISTEMA_LECTOR, maxTokens: 1500,
       mensaje: P.promptLeerCV(b.cvTexto.slice(0, 40000), campos),
       alGastar: c => { b.gasto.usd += c; b.gasto.llamadas++; },
     });
@@ -338,10 +370,11 @@ function pasoDonde(c, b) {
       ${campoTexto("excluir", "Excluir títulos que digan", b.excluir, { ph: "Ej. intern, junior, sales", ayuda: "Palabras separadas por coma." })}
       ${campoTexto("salario", "Salario mínimo deseado (opcional)", b.salarioMinimo, { ph: "Ej. USD 3000 al mes" })}
     </div>
-    <details class="avanzado"><summary>Modelos de IA (avanzado)</summary>
+    <details class="avanzado" ${b.apiKey && b.geminiKey ? "open" : ""}><summary>Modelos de IA</summary>
+      <p class="nota">Puedes combinar: por ejemplo Gemini para buscar y clasificar ofertas (más barato o gratis) y Claude para analizar y escribir tu CV.</p>
       <div class="rejilla">
-        <label class="campo"><span>Para buscar y clasificar ofertas</span><select id="m-busq">${MODELOS.map(x => `<option value="${x.id}" ${b.modeloBusqueda === x.id ? "selected" : ""}>${x.nombre}</option>`).join("")}</select></label>
-        <label class="campo"><span>Para analizar y redactar tu CV</span><select id="m-red">${MODELOS.map(x => `<option value="${x.id}" ${b.modeloRedaccion === x.id ? "selected" : ""}>${x.nombre}</option>`).join("")}</select></label>
+        <label class="campo"><span>Para buscar y clasificar ofertas</span><select id="m-busq">${MODELOS.filter(x => tieneClave(b, x.proveedor)).map(x => `<option value="${x.id}" ${b.modeloBusqueda === x.id ? "selected" : ""}>${x.nombre}</option>`).join("")}</select></label>
+        <label class="campo"><span>Para analizar y redactar tu CV</span><select id="m-red">${MODELOS.filter(x => tieneClave(b, x.proveedor)).map(x => `<option value="${x.id}" ${b.modeloRedaccion === x.id ? "selected" : ""}>${x.nombre}</option>`).join("")}</select></label>
       </div></details>`;
   $$(".modalidad").forEach(x => x.onchange = () => {
     b.modalidades = $$(".modalidad:checked").map(y => y.value);
@@ -361,7 +394,7 @@ function seccionCuenta() {
   return `<section class="tarjeta">
     <h2>Respaldo, gastos y datos</h2>
     <p>Gasto estimado con este perfil: <strong>${dinero(perfil.gasto.usd)}</strong> en ${perfil.gasto.llamadas} llamadas a la IA y ${perfil.gasto.busquedas} búsquedas web.
-      El saldo real lo ves en <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">console.anthropic.com</a>.</p>
+      El gasto real lo ves en <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">console.anthropic.com</a> (Claude) o en <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener">aistudio.google.com</a> (Gemini).</p>
     <p>Respuestas guardadas sobre tu experiencia: <strong>${perfil.hechos.length}</strong>. Espacio usado en este navegador: ${kb} KB.</p>
     <div class="acciones">
       <button class="secundario" id="exportar">Exportar respaldo</button>
@@ -410,7 +443,9 @@ function vistaBuscar() {
         <label class="chip elegida"><input type="checkbox" id="b-web" checked>Búsqueda web con IA <small>(LinkedIn, Indeed, portales de empresas…)</small></label>
         ${BOLSAS.map(x => `<label class="chip ${remoto ? "elegida" : ""}"><input type="checkbox" class="b-bolsa" value="${x.id}" ${remoto ? "checked" : ""}>${x.nombre} <small>(remoto)</small></label>`).join("")}
       </div>
-      <p class="nota">Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa con la IA (${areas.length} áreas). Las bolsas de empleo remoto son gratis.</p>
+      <p class="nota">Búsqueda web con ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])}. ${proveedorDe(perfil.modeloBusqueda) === "gemini"
+        ? "En la capa gratis de Gemini no tiene costo, pero tiene límites diarios."
+        : `Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa (${areas.length} áreas).`} Las bolsas de empleo remoto son gratis.</p>
     </details>
     <div class="acciones">
       <button class="primario" id="buscar">Buscar ahora</button>
@@ -466,7 +501,7 @@ async function buscar() {
         try {
           const r = await llamarJSON({
             perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BUSCADOR, maxTokens: 4000, senal,
-            mensaje: P.promptBuscar(perfil, area, modTexto), herramientas: [herramientaBusqueda(5)], alGastar: gastar,
+            mensaje: P.promptBuscar(perfil, area, modTexto), herramientas: ["busqueda"], alGastar: gastar,
           });
           const lista = ((r.json && r.json.ofertas) || []).filter(o => urlSegura(o.url));
           const antes = nuevas.length; agregar(lista, area);
@@ -623,8 +658,8 @@ async function traerOferta(s) {
   $("#a-traer").disabled = true;
   try {
     const r = await llamarJSON({
-      perfil, modelo: "claude-haiku-5-5", sistema: P.SISTEMA_EXTRACTOR, maxTokens: 6000,
-      mensaje: P.promptExtraer(o.url), herramientas: [herramientaFetch()], alGastar: gastar,
+      perfil, modelo: modeloBarato(perfil, proveedorDe(perfil.modeloBusqueda)), sistema: P.SISTEMA_EXTRACTOR, maxTokens: 6000,
+      mensaje: P.promptExtraer(o.url), herramientas: ["fetch"], alGastar: gastar,
     });
     const d = r.json || {};
     if (d.accesible === false || !d.descripcion) throw new Error("La página no se pudo leer. Copia y pega el texto de la oferta.");

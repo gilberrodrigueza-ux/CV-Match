@@ -262,7 +262,7 @@ export const SISTEMA_EXTRACTOR = `Lees páginas de ofertas de empleo y extraes e
 resumir ni inventar. Respondes SOLO con JSON válido.`;
 
 export function promptExtraer(url) {
-  return `Abre esta oferta de empleo con la herramienta web_fetch y extrae su contenido: ${url}
+  return `Abre esta oferta de empleo con tu herramienta para leer páginas web y extrae su contenido: ${url}
 
 Devuelve SOLO:
 {"titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",

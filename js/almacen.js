@@ -26,7 +26,7 @@ export function perfilVacio() {
   return {
     id: nuevoId(), creado: new Date().toISOString(), version: 1,
     alias: "", nombre: "", email: "", telefono: "", linkedin: "", ciudad: "", pais: "",
-    apiKey: "", recordarClave: true,
+    apiKey: "", geminiKey: "", recordarClave: true,
     cvTexto: "", cvArchivo: "",
     campo: "", areas: [], areasPropias: [], seniority: "", idiomas: "Español nativo",
     modalidades: ["remoto_mundial", "remoto_region"], region: "LATAM", paisesDestino: [],
@@ -45,15 +45,19 @@ export function listarPerfiles() { return leer(K_INDICE, []); }
 export function cargarPerfil(id) {
   const p = leer(kPerfil(id), null);
   if (!p) return null;
-  if (!p.recordarClave) p.apiKey = sessionStorage.getItem(kClaveSesion(id)) || "";
+  if (!p.recordarClave) {
+    let k = {};
+    try { k = JSON.parse(sessionStorage.getItem(kClaveSesion(id)) || "{}"); } catch { k = {}; }
+    p.apiKey = k.apiKey || ""; p.geminiKey = k.geminiKey || "";
+  }
   return Object.assign(perfilVacio(), p, { id });
 }
 
 export function guardarPerfil(p) {
   const copia = { ...p };
   if (!p.recordarClave) {
-    if (p.apiKey) sessionStorage.setItem(kClaveSesion(p.id), p.apiKey);
-    copia.apiKey = "";
+    sessionStorage.setItem(kClaveSesion(p.id), JSON.stringify({ apiKey: p.apiKey || "", geminiKey: p.geminiKey || "" }));
+    copia.apiKey = ""; copia.geminiKey = "";
   } else {
     sessionStorage.removeItem(kClaveSesion(p.id));
   }
@@ -81,7 +85,7 @@ export function cerrarPerfil() { localStorage.removeItem(K_ACTIVO); }
 
 // Exportar/importar: permite llevar el perfil a otra computadora o hacer respaldo.
 export function exportarPerfil(p, incluirClave) {
-  const datos = { ...p, apiKey: incluirClave ? p.apiKey : "" };
+  const datos = { ...p, apiKey: incluirClave ? p.apiKey : "", geminiKey: incluirClave ? p.geminiKey : "" };
   return new Blob([JSON.stringify({ app: "cvmatch-web", version: 1, perfil: datos }, null, 1)], { type: "application/json" });
 }
 
@@ -90,7 +94,7 @@ export function importarPerfil(texto) {
   if (d.app !== "cvmatch-web" || !d.perfil) throw new Error("El archivo no es un respaldo de CV Match.");
   const p = Object.assign(perfilVacio(), d.perfil);
   if (listarPerfiles().some(x => x.id === p.id)) p.id = nuevoId();
-  if (!p.apiKey) p.recordarClave = true;
+  if (!p.apiKey && !p.geminiKey) p.recordarClave = true;
   guardarPerfil(p);
   return p;
 }
