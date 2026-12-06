@@ -1,0 +1,824 @@
+import { CAMPOS, MODALIDADES, REGIONES, areasDe } from "./catalogo.js";
+import * as A from "./almacen.js";
+import { llamar, llamarJSON, probarClave, herramientaBusqueda, herramientaFetch, MODELOS, ErrorIA } from "./ia.js";
+import * as P from "./prompts.js";
+import { BOLSAS, buscarEnBolsas, claveOferta } from "./fuentes.js";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js";
+
+// ---------------------------------------------------------------- utilidades
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const urlSegura = u => /^https?:\/\//i.test(u || "") ? u : "";
+const dinero = n => "US$" + (n || 0).toFixed(n < 1 ? 3 : 2);
+const fecha = iso => iso ? new Date(iso).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) : "";
+const app = $("#app");
+
+let perfil = null;     // perfil activo (objeto completo)
+let ocupado = false;   // hay una operación larga en curso
+let cancelador = null; // AbortController de la operación en curso
+
+function aviso(texto, tipo = "ok") {
+  const a = $("#aviso");
+  a.textContent = texto;
+  a.className = "aviso " + tipo;
+  a.hidden = false;
+  clearTimeout(aviso.t);
+  aviso.t = setTimeout(() => { a.hidden = true; }, tipo === "error" ? 9000 : 4000);
+}
+
+function guardar() { if (perfil) A.guardarPerfil(perfil); pintarCuenta(); }
+
+function gastar(costo, busquedas) {
+  perfil.gasto.usd += costo;
+  perfil.gasto.llamadas += 1;
+  perfil.gasto.busquedas += busquedas || 0;
+  guardar();
+}
+
+function textoHechos() {
+  return (perfil.hechos || []).map(h => `- ${h.requisito}: ${h.respuesta || ""} (tiene: ${h.tiene})`).join("\n");
+}
+
+function manejarError(e) {
+  if (e && e.name === "AbortError") { aviso("Operación cancelada.", "info"); return; }
+  console.error(e);
+  aviso(e instanceof ErrorIA ? e.message : "Ocurrió un error: " + (e.message || e), "error");
+}
+
+// ---------------------------------------------------------------- enrutador
+const VISTAS = { inicio: vistaInicio, asistente: vistaAsistente, buscar: vistaBuscar, adaptar: vistaAdaptar, historial: vistaHistorial, perfil: vistaPerfil };
+
+function ir(ruta) { location.hash = "#/" + ruta; }
+
+function enrutar() {
+  if (ocupado && cancelador) { cancelador.abort(); }
+  const [vista, param] = location.hash.replace(/^#\/?/, "").split("/");
+  const id = A.perfilActivo();
+  perfil = id ? A.cargarPerfil(id) : null;
+  if (id && !perfil) A.cerrarPerfil();
+  let v = vista || (perfil ? "buscar" : "inicio");
+  if (!perfil && v !== "inicio" && v !== "asistente") v = "inicio";
+  if (perfil && !perfil.cvTexto && v !== "asistente" && v !== "inicio") v = "asistente";
+  $("#nav").hidden = !perfil || v === "asistente";
+  $$("#nav a").forEach(a => a.classList.toggle("activo", a.dataset.vista === v));
+  pintarCuenta();
+  window.scrollTo(0, 0);
+  VISTAS[v](param ? decodeURIComponent(param) : undefined);
+}
+window.addEventListener("hashchange", enrutar);
+
+function pintarCuenta() {
+  const c = $("#cuenta");
+  if (!perfil) { c.innerHTML = ""; return; }
+  c.innerHTML = `<span class="gasto" title="Gasto estimado en la API de Anthropic con este perfil">${dinero(perfil.gasto.usd)}</span>
+    <button class="boton-perfil" id="cambiar-perfil" title="Cambiar de perfil">${esc(perfil.alias || perfil.nombre || "Perfil")} ▾</button>`;
+  $("#cambiar-perfil").onclick = () => { A.cerrarPerfil(); ir("inicio"); };
+}
+
+// ---------------------------------------------------------------- inicio
+function vistaInicio() {
+  const perfiles = A.listarPerfiles();
+  app.innerHTML = `
+  <section class="portada">
+    <h1>Encuentra empleos que encajan contigo y adapta tu CV a cada uno</h1>
+    <p class="entrada">CV Match busca ofertas remotas e internacionales para tu perfil, te dice qué tan bien encajas en cada una y
+      te arma un CV adaptado a la oferta, <strong>sin inventar nada</strong>: lo que tu CV no dice, te lo pregunta.</p>
+  </section>
+  <section class="tarjeta">
+    <h2>${perfiles.length ? "Elige tu perfil" : "Empieza creando tu perfil"}</h2>
+    ${perfiles.length ? `<ul class="lista-perfiles">${perfiles.map(p => `
+      <li><button class="perfil-item" data-id="${esc(p.id)}"><strong>${esc(p.alias)}</strong>
+        <span>${esc((CAMPOS[p.campo] || {}).nombre || "Sin campo elegido")}</span></button></li>`).join("")}</ul>` : ""}
+    <div class="acciones">
+      <button class="primario" id="nuevo">Crear perfil nuevo</button>
+      <label class="boton secundario">Importar respaldo<input type="file" id="importar" accept=".json" hidden></label>
+    </div>
+  </section>
+  <section class="pasos-info">
+    <div><h3>1. Tu clave de IA</h3><p>Usas tu propia API key de Anthropic. Pagas solo lo que usas: buscar ofertas cuesta centavos y adaptar un CV, unos 10 a 20 centavos de dólar.</p></div>
+    <div><h3>2. Tu CV y tus áreas</h3><p>Subes tu CV en PDF o Word y eliges las áreas de trabajo y los países o modalidades que te interesan.</p></div>
+    <div><h3>3. Buscar y adaptar</h3><p>Buscas ofertas en la web y en bolsas de empleo remoto, y generas un CV en Word o PDF para cada postulación.</p></div>
+  </section>
+  <section class="nota-privacidad">
+    <h3>Privacidad</h3>
+    <p>No hay cuentas ni servidor: tus perfiles, tu CV y tu clave se guardan solo en este navegador. Si usas una computadora compartida, al crear el perfil elige no recordar la clave. Para usar tu perfil en otra computadora, expórtalo desde «Mi perfil» e impórtalo allá.</p>
+  </section>`;
+  $$(".perfil-item").forEach(b => b.onclick = () => { A.activarPerfil(b.dataset.id); ir("buscar"); });
+  $("#nuevo").onclick = () => { A.cerrarPerfil(); ir("asistente"); };
+  $("#importar").onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const p = A.importarPerfil(await f.text());
+      A.activarPerfil(p.id);
+      aviso("Perfil importado.");
+      ir(p.apiKey ? "buscar" : "perfil");
+    } catch (err) { aviso(err.message, "error"); }
+  };
+}
+
+// ---------------------------------------------------------------- asistente (crear y editar perfil)
+const PASOS = ["Clave de IA", "Tu CV", "Tus datos", "Áreas de trabajo", "Dónde buscar"];
+
+function vistaAsistente() {
+  const editando = !!perfil;
+  const b = editando ? structuredClone(perfil) : A.perfilVacio();
+  pintarAsistente(b, 0, editando);
+}
+
+function vistaPerfil() { pintarAsistente(structuredClone(perfil), 0, true); }
+
+function pintarAsistente(b, paso, editando) {
+  app.innerHTML = `
+  <section class="tarjeta asistente">
+    <div class="asistente-cab">
+      <h1>${editando ? "Mi perfil" : "Crear perfil"}</h1>
+      <ol class="pasos">${PASOS.map((n, i) => `<li class="${i === paso ? "actual" : i < paso ? "hecho" : ""}">
+        <button data-paso="${i}" ${!editando && i > paso ? "disabled" : ""}>${i + 1}. ${n}</button></li>`).join("")}</ol>
+    </div>
+    <div id="paso-cuerpo"></div>
+    <div class="acciones asistente-pie">
+      ${paso > 0 ? `<button class="secundario" id="atras">← Atrás</button>` : (editando ? "" : `<button class="secundario" id="cancelar">Cancelar</button>`)}
+      <span class="espacio"></span>
+      ${editando ? `<button class="primario" id="guardar-todo">Guardar cambios</button>` : ""}
+      ${paso < PASOS.length - 1 ? `<button class="${editando ? "secundario" : "primario"}" id="siguiente">Siguiente →</button>`
+        : (editando ? "" : `<button class="primario" id="terminar">Guardar y empezar</button>`)}
+    </div>
+  </section>
+  ${editando ? seccionCuenta() : ""}`;
+
+  const cuerpo = $("#paso-cuerpo");
+  [pasoClave, pasoCV, pasoDatos, pasoAreas, pasoDonde][paso](cuerpo, b);
+
+  const validar = () => {
+    const err = validarPaso(paso, b);
+    if (err) { aviso(err, "error"); return false; }
+    return true;
+  };
+  $$(".pasos button").forEach(x => x.onclick = () => { if (editando || validar()) pintarAsistente(b, +x.dataset.paso, editando); });
+  if ($("#atras")) $("#atras").onclick = () => pintarAsistente(b, paso - 1, editando);
+  if ($("#cancelar")) $("#cancelar").onclick = () => ir("inicio");
+  if ($("#siguiente")) $("#siguiente").onclick = () => { if (validar()) pintarAsistente(b, paso + 1, editando); };
+  const finalizar = () => {
+    for (let i = 0; i < PASOS.length; i++) {
+      const err = validarPaso(i, b);
+      if (err) { aviso(err, "error"); pintarAsistente(b, i, editando); return; }
+    }
+    if (!b.alias) b.alias = (b.nombre || "Mi perfil").split(" ")[0];
+    perfil = b;
+    if (!A.guardarPerfil(perfil)) return;
+    A.activarPerfil(perfil.id);
+    aviso(editando ? "Perfil guardado." : "¡Listo! Ya puedes buscar ofertas.");
+    if (editando) enrutar(); else ir("buscar");
+  };
+  if ($("#terminar")) $("#terminar").onclick = finalizar;
+  if ($("#guardar-todo")) $("#guardar-todo").onclick = finalizar;
+  if (editando) conectarCuenta();
+}
+
+function validarPaso(paso, b) {
+  if (paso === 0 && !/^sk-ant-/.test(b.apiKey || "")) return "Pega una API key de Anthropic válida (empieza con sk-ant-).";
+  if (paso === 1 && (b.cvTexto || "").trim().length < 200) return "Sube tu CV o pega su texto (parece demasiado corto).";
+  if (paso === 2 && !(b.nombre || "").trim()) return "Escribe tu nombre completo.";
+  if (paso === 2 && !(b.pais || "").trim()) return "Indica el país donde vives: se usa para saber a qué ofertas puedes aplicar.";
+  if (paso === 3 && !(b.areas.length || b.areasPropias.length)) return "Elige al menos un área de trabajo.";
+  if (paso === 4 && !(b.modalidades || []).length) return "Elige al menos una modalidad.";
+  return "";
+}
+
+function campoTexto(id, rotulo, valor, o = {}) {
+  return `<label class="campo"><span>${rotulo}</span>
+    <input id="${id}" type="${o.tipo || "text"}" value="${esc(valor)}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ""} ${o.lista ? `list="${o.lista}"` : ""} autocomplete="${o.auto || "off"}">
+    ${o.ayuda ? `<small>${o.ayuda}</small>` : ""}</label>`;
+}
+
+function pasoClave(c, b) {
+  c.innerHTML = `
+    <h2>Tu clave de la API de Anthropic</h2>
+    <p>CV Match usa Claude, la IA de Anthropic, con <strong>tu propia clave</strong>. Así pagas solo lo que usas y nadie más ve tus datos.</p>
+    <ol class="instrucciones">
+      <li>Entra a <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> y crea una cuenta.</li>
+      <li>En <strong>Billing</strong>, carga saldo (con USD 5 alcanza para mucho).</li>
+      <li>En <strong>API Keys</strong>, pulsa <em>Create Key</em> y copia la clave.</li>
+    </ol>
+    ${campoTexto("clave", "API key", b.apiKey, { tipo: "password", ph: "sk-ant-...", auto: "off" })}
+    <label class="check"><input type="checkbox" id="recordar" ${b.recordarClave ? "checked" : ""}>
+      Recordar la clave en este navegador <small>(desmárcalo en computadoras compartidas: se borrará al cerrar el navegador)</small></label>
+    <div class="acciones"><button class="secundario" id="probar">Probar la clave</button><span id="res-prueba" class="nota"></span></div>`;
+  $("#clave").oninput = e => { b.apiKey = e.target.value.trim(); };
+  $("#recordar").onchange = e => { b.recordarClave = e.target.checked; };
+  $("#probar").onclick = async () => {
+    const r = $("#res-prueba");
+    r.textContent = "Probando…";
+    try { await probarClave(b); r.textContent = "✓ La clave funciona."; r.className = "nota ok"; }
+    catch (e) { r.textContent = e.message; r.className = "nota error"; }
+  };
+}
+
+function pasoCV(c, b) {
+  c.innerHTML = `
+    <h2>Tu CV</h2>
+    <p>Sube tu CV más completo. Es la <strong>única fuente de verdad</strong>: CV Match nunca agrega experiencia, cifras ni certificaciones que no estén aquí o que no le confirmes.</p>
+    <label class="zona-archivo" id="zona">
+      <input type="file" id="archivo" accept=".pdf,.docx,.txt,.md" hidden>
+      <strong>Elegir archivo</strong> o arrastrarlo aquí <small>PDF, Word (.docx) o texto</small>
+      ${b.cvArchivo ? `<span class="nota ok">Cargado: ${esc(b.cvArchivo)}</span>` : ""}
+    </label>
+    <label class="campo"><span>Texto de tu CV <small>(puedes revisarlo y corregirlo)</small></span>
+      <textarea id="cv-texto" rows="14" placeholder="O pega aquí el texto de tu CV">${esc(b.cvTexto)}</textarea></label>
+    <p class="nota" id="estado-cv">${b.resumenCV ? "✓ CV leído por la IA." : ""}</p>`;
+  const procesar = async archivo => {
+    const est = $("#estado-cv");
+    try {
+      est.textContent = "Leyendo el archivo…";
+      b.cvTexto = await leerArchivoCV(archivo);
+      b.cvArchivo = archivo.name;
+      $("#cv-texto").value = b.cvTexto;
+      if (b.cvTexto.trim().length < 200) { est.textContent = "Se extrajo muy poco texto. Si es un PDF escaneado (imagen), pega el texto a mano."; est.className = "nota error"; return; }
+      await leerCVconIA(b, est);
+    } catch (e) { est.textContent = e.message; est.className = "nota error"; }
+  };
+  $("#archivo").onchange = e => e.target.files[0] && procesar(e.target.files[0]);
+  const zona = $("#zona");
+  zona.ondragover = e => { e.preventDefault(); zona.classList.add("encima"); };
+  zona.ondragleave = () => zona.classList.remove("encima");
+  zona.ondrop = e => { e.preventDefault(); zona.classList.remove("encima"); e.dataTransfer.files[0] && procesar(e.dataTransfer.files[0]); };
+  $("#cv-texto").oninput = e => { b.cvTexto = e.target.value; b.resumenCV = ""; };
+  $("#cv-texto").onchange = () => { if (b.cvTexto.trim().length >= 200 && b.apiKey) leerCVconIA(b, $("#estado-cv")); };
+}
+
+async function leerCVconIA(b, est) {
+  est.textContent = "La IA está leyendo tu CV para completar tus datos…";
+  est.className = "nota";
+  try {
+    const campos = Object.entries(CAMPOS).map(([k, v]) => `${k} (${v.nombre})`).join(", ");
+    const r = await llamarJSON({
+      perfil: b, modelo: "claude-haiku-5-5", sistema: P.SISTEMA_LECTOR, maxTokens: 1500,
+      mensaje: P.promptLeerCV(b.cvTexto.slice(0, 40000), campos),
+      alGastar: c => { b.gasto.usd += c; b.gasto.llamadas++; },
+    });
+    const d = r.json || {};
+    for (const k of ["nombre", "email", "telefono", "linkedin", "ciudad", "pais", "idiomas"]) if (d[k] && !b[k]) b[k] = d[k];
+    if (d.seniority && !b.seniority) b.seniority = d.seniority;
+    if (d.campo_sugerido && CAMPOS[d.campo_sugerido] && !b.campo) b.campo = d.campo_sugerido;
+    b.resumenCV = d.resumen || "";
+    est.textContent = "✓ CV leído. Revisa tus datos en el siguiente paso.";
+    est.className = "nota ok";
+  } catch (e) {
+    est.textContent = "No se pudo analizar con IA (" + e.message + "). Puedes seguir y completar los datos a mano.";
+    est.className = "nota error";
+  }
+}
+
+const PAISES = ["Argentina", "Bolivia", "Brasil", "Canadá", "Chile", "Colombia", "Costa Rica", "Ecuador", "El Salvador", "España",
+  "Estados Unidos", "Guatemala", "Honduras", "México", "Nicaragua", "Panamá", "Paraguay", "Perú", "Portugal", "Puerto Rico",
+  "República Dominicana", "Uruguay", "Venezuela", "Alemania", "Francia", "Italia", "Países Bajos", "Reino Unido"];
+
+function pasoDatos(c, b) {
+  c.innerHTML = `
+    <h2>Tus datos</h2>
+    <p>Se usan en el encabezado de tus CV y para saber a qué ofertas puedes aplicar.</p>
+    <div class="rejilla">
+      ${campoTexto("d-alias", "Nombre del perfil", b.alias, { ph: "Ej. Ana — Ingeniería", ayuda: "Para distinguirlo si en este navegador hay varios perfiles." })}
+      ${campoTexto("d-nombre", "Nombre completo", b.nombre)}
+      ${campoTexto("d-email", "Correo", b.email, { tipo: "email" })}
+      ${campoTexto("d-telefono", "Teléfono", b.telefono, { tipo: "tel" })}
+      ${campoTexto("d-linkedin", "LinkedIn", b.linkedin, { ph: "linkedin.com/in/..." })}
+      ${campoTexto("d-ciudad", "Ciudad", b.ciudad)}
+      ${campoTexto("d-pais", "País donde vives", b.pais, { lista: "paises" })}
+      ${campoTexto("d-idiomas", "Idiomas y nivel", b.idiomas, { ph: "Español nativo, Inglés C1" })}
+      <label class="campo"><span>Nivel</span><select id="d-seniority">
+        ${["", "junior", "semi-senior", "senior", "lead", "gerencia", "dirección"].map(s => `<option ${b.seniority === s ? "selected" : ""} value="${s}">${s || "—"}</option>`).join("")}
+      </select></label>
+    </div>
+    <datalist id="paises">${PAISES.map(p => `<option value="${p}">`).join("")}</datalist>`;
+  const mapa = { "d-alias": "alias", "d-nombre": "nombre", "d-email": "email", "d-telefono": "telefono", "d-linkedin": "linkedin", "d-ciudad": "ciudad", "d-pais": "pais", "d-idiomas": "idiomas", "d-seniority": "seniority" };
+  for (const [id, k] of Object.entries(mapa)) $("#" + id).oninput = e => { b[k] = e.target.value.trim(); };
+  $("#d-seniority").onchange = e => { b.seniority = e.target.value; };
+}
+
+function pasoAreas(c, b) {
+  const campo = CAMPOS[b.campo];
+  c.innerHTML = `
+    <h2>¿En qué quieres trabajar?</h2>
+    <div class="opciones-campo">${Object.entries(CAMPOS).map(([k, v]) => `
+      <label class="opcion ${b.campo === k ? "elegida" : ""}"><input type="radio" name="campo" value="${k}" ${b.campo === k ? "checked" : ""}>
+        <strong>${v.nombre}</strong><small>${v.descripcion}</small></label>`).join("")}</div>
+    ${campo ? `<h3>Áreas de trabajo en ${esc(campo.nombre)}</h3>
+      <p class="nota">Cada área se busca por separado. Elige las que te interesen.</p>
+      <div class="chips">${campo.areas.map(a => `<label class="chip ${b.areas.includes(a.nombre) ? "elegida" : ""}">
+        <input type="checkbox" value="${esc(a.nombre)}" ${b.areas.includes(a.nombre) ? "checked" : ""}>${esc(a.nombre)}${a.remoto ? "" : ' <small title="Suele ser presencial">· presencial</small>'}</label>`).join("")}</div>` : ""}
+    <label class="campo"><span>Otras áreas o puestos que quieras buscar <small>(separados por coma)</small></span>
+      <input id="propias" value="${esc((b.areasPropias || []).join(", "))}" placeholder="Ej. Capacity Planning Engineer, Technical Account Manager"></label>`;
+  $$('input[name="campo"]').forEach(r => r.onchange = () => {
+    if (b.campo !== r.value) b.areas = [];
+    b.campo = r.value; pasoAreas(c, b);
+  });
+  $$(".chips input").forEach(ch => ch.onchange = () => {
+    b.areas = $$(".chips input:checked").map(x => x.value);
+    ch.parentElement.classList.toggle("elegida", ch.checked);
+  });
+  $("#propias").oninput = e => { b.areasPropias = e.target.value.split(",").map(s => s.trim()).filter(Boolean).slice(0, 8); };
+}
+
+function pasoDonde(c, b) {
+  const m = new Set(b.modalidades);
+  c.innerHTML = `
+    <h2>¿Dónde quieres trabajar?</h2>
+    <div class="opciones-campo">${MODALIDADES.map(x => `
+      <label class="opcion ${m.has(x.id) ? "elegida" : ""}"><input type="checkbox" value="${x.id}" ${m.has(x.id) ? "checked" : ""} class="modalidad">
+        <strong>${x.nombre}${x.id === "mi_pais" && b.pais ? ` (${esc(b.pais)})` : ""}</strong><small>${x.ayuda}</small></label>`).join("")}</div>
+    <div class="rejilla">
+      <label class="campo"><span>Tu región para remoto</span><select id="region">
+        ${REGIONES.map(r => `<option ${b.region === r ? "selected" : ""}>${r}</option>`).join("")}</select></label>
+      ${campoTexto("destinos", "Países a los que te mudarías", (b.paisesDestino || []).join(", "), { ph: "Ej. España, Canadá", ayuda: "Solo si marcaste «En otros países»." })}
+      <label class="campo"><span>Idioma de las ofertas</span><select id="idioma-of">
+        ${[["ambos", "Español e inglés"], ["es", "Solo español"], ["en", "Solo inglés"]].map(([v, t]) => `<option value="${v}" ${b.idiomaOfertas === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${campoTexto("excluir", "Excluir títulos que digan", b.excluir, { ph: "Ej. intern, junior, sales", ayuda: "Palabras separadas por coma." })}
+      ${campoTexto("salario", "Salario mínimo deseado (opcional)", b.salarioMinimo, { ph: "Ej. USD 3000 al mes" })}
+    </div>
+    <details class="avanzado"><summary>Modelos de IA (avanzado)</summary>
+      <div class="rejilla">
+        <label class="campo"><span>Para buscar y clasificar ofertas</span><select id="m-busq">${MODELOS.map(x => `<option value="${x.id}" ${b.modeloBusqueda === x.id ? "selected" : ""}>${x.nombre}</option>`).join("")}</select></label>
+        <label class="campo"><span>Para analizar y redactar tu CV</span><select id="m-red">${MODELOS.map(x => `<option value="${x.id}" ${b.modeloRedaccion === x.id ? "selected" : ""}>${x.nombre}</option>`).join("")}</select></label>
+      </div></details>`;
+  $$(".modalidad").forEach(x => x.onchange = () => {
+    b.modalidades = $$(".modalidad:checked").map(y => y.value);
+    x.closest(".opcion").classList.toggle("elegida", x.checked);
+  });
+  $("#region").onchange = e => { b.region = e.target.value; };
+  $("#destinos").oninput = e => { b.paisesDestino = e.target.value.split(",").map(s => s.trim()).filter(Boolean); };
+  $("#idioma-of").onchange = e => { b.idiomaOfertas = e.target.value; };
+  $("#excluir").oninput = e => { b.excluir = e.target.value; };
+  $("#salario").oninput = e => { b.salarioMinimo = e.target.value; };
+  $("#m-busq").onchange = e => { b.modeloBusqueda = e.target.value; };
+  $("#m-red").onchange = e => { b.modeloRedaccion = e.target.value; };
+}
+
+function seccionCuenta() {
+  const kb = Math.round(A.usoAlmacen() / 1024);
+  return `<section class="tarjeta">
+    <h2>Respaldo, gastos y datos</h2>
+    <p>Gasto estimado con este perfil: <strong>${dinero(perfil.gasto.usd)}</strong> en ${perfil.gasto.llamadas} llamadas a la IA y ${perfil.gasto.busquedas} búsquedas web.
+      El saldo real lo ves en <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">console.anthropic.com</a>.</p>
+    <p>Respuestas guardadas sobre tu experiencia: <strong>${perfil.hechos.length}</strong>. Espacio usado en este navegador: ${kb} KB.</p>
+    <div class="acciones">
+      <button class="secundario" id="exportar">Exportar respaldo</button>
+      <button class="secundario" id="ver-hechos">Ver mis respuestas guardadas</button>
+      <button class="secundario" id="limpiar">Borrar ofertas encontradas</button>
+      <button class="peligro" id="borrar">Eliminar este perfil</button>
+    </div>
+    <div id="hechos-lista"></div>
+  </section>`;
+}
+
+function conectarCuenta() {
+  $("#exportar").onclick = () => {
+    const conClave = perfil.apiKey && confirm("¿Incluir tu API key en el respaldo?\n\nAceptar: la incluye (guarda el archivo en un lugar seguro).\nCancelar: sin la clave (tendrás que pegarla al importar).");
+    descargar(A.exportarPerfil(perfil, conClave), `CVMatch_${nombreSeguro(perfil.alias || perfil.nombre)}_${new Date().toISOString().slice(0, 10)}.json`);
+  };
+  $("#ver-hechos").onclick = () => {
+    const l = $("#hechos-lista");
+    if (!perfil.hechos.length) { l.innerHTML = `<p class="nota">Aún no hay respuestas. Se guardan cuando respondes las preguntas al adaptar un CV.</p>`; return; }
+    l.innerHTML = `<ul class="hechos">${perfil.hechos.map((h, i) => `<li><span class="estado-${esc(h.tiene)}">${esc(h.tiene)}</span>
+      <strong>${esc(h.requisito)}</strong> ${esc(h.respuesta)} <button class="mini" data-i="${i}" title="Borrar">✕</button></li>`).join("")}</ul>`;
+    $$("#hechos-lista .mini").forEach(x => x.onclick = () => { perfil.hechos.splice(+x.dataset.i, 1); guardar(); $("#ver-hechos").click(); });
+  };
+  $("#limpiar").onclick = () => {
+    if (!confirm("¿Borrar la lista de ofertas encontradas? Tus postulaciones y CVs generados se conservan.")) return;
+    perfil.ofertas = []; guardar(); aviso("Ofertas borradas.");
+  };
+  $("#borrar").onclick = () => {
+    if (!confirm(`¿Eliminar el perfil «${perfil.alias}» con su CV, respuestas y postulaciones de este navegador? No se puede deshacer.`)) return;
+    A.borrarPerfil(perfil.id); perfil = null; aviso("Perfil eliminado."); ir("inicio");
+  };
+}
+
+// ---------------------------------------------------------------- buscar
+function vistaBuscar() {
+  const areas = areasDe(perfil);
+  const remoto = (perfil.modalidades || []).some(m => m.startsWith("remoto"));
+  app.innerHTML = `
+  <section class="tarjeta">
+    <h1>Buscar ofertas</h1>
+    <details class="opciones-busqueda" ${perfil.ofertas.length ? "" : "open"}><summary>Opciones de búsqueda</summary>
+      <h3>Áreas</h3>
+      <div class="chips">${areas.map(a => `<label class="chip elegida"><input type="checkbox" class="b-area" value="${esc(a.nombre)}" checked>${esc(a.nombre)}</label>`).join("")}</div>
+      <h3>Fuentes</h3>
+      <div class="chips">
+        <label class="chip elegida"><input type="checkbox" id="b-web" checked>Búsqueda web con IA <small>(LinkedIn, Indeed, portales de empresas…)</small></label>
+        ${BOLSAS.map(x => `<label class="chip ${remoto ? "elegida" : ""}"><input type="checkbox" class="b-bolsa" value="${x.id}" ${remoto ? "checked" : ""}>${x.nombre} <small>(remoto)</small></label>`).join("")}
+      </div>
+      <p class="nota">Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa con la IA (${areas.length} áreas). Las bolsas de empleo remoto son gratis.</p>
+    </details>
+    <div class="acciones">
+      <button class="primario" id="buscar">Buscar ahora</button>
+      <button class="secundario" id="cancelar" hidden>Detener</button>
+      <a class="boton secundario" href="#/adaptar">Ya tengo una oferta: adaptar mi CV</a>
+    </div>
+    <ol id="progreso" class="progreso" hidden></ol>
+  </section>
+  <section id="resultados"></section>`;
+  $$(".chips input").forEach(x => x.onchange = () => x.parentElement.classList.toggle("elegida", x.checked));
+  $("#buscar").onclick = () => buscar();
+  $("#cancelar").onclick = () => cancelador && cancelador.abort();
+  pintarResultados();
+}
+
+async function buscar() {
+  const nombres = $$(".b-area:checked").map(x => x.value);
+  const areas = areasDe(perfil).filter(a => nombres.includes(a.nombre));
+  const usarWeb = $("#b-web").checked;
+  const bolsas = $$(".b-bolsa:checked").map(x => x.value);
+  if (!areas.length) return aviso("Elige al menos un área.", "error");
+  if (!usarWeb && !bolsas.length) return aviso("Elige al menos una fuente.", "error");
+
+  ocupado = true; cancelador = new AbortController();
+  const senal = cancelador.signal;
+  $("#buscar").disabled = true; $("#cancelar").hidden = false;
+  const prog = $("#progreso"); prog.hidden = false; prog.innerHTML = "";
+  const paso = t => { const li = document.createElement("li"); li.textContent = t; prog.appendChild(li); return li; };
+
+  const conocidas = new Set([...perfil.vistas, ...perfil.ofertas.map(o => o.clave)]);
+  const nuevas = [];
+  const agregar = (lista, area) => {
+    for (const o of lista) {
+      const clave = claveOferta(o);
+      if (!o.titulo || conocidas.has(clave)) continue;
+      conocidas.add(clave);
+      nuevas.push({ ...o, clave, area: area.nombre, id: A.nuevoId(), encontrada: new Date().toISOString() });
+    }
+  };
+  const modTexto = (perfil.modalidades || []).map(id => (MODALIDADES.find(m => m.id === id) || {}).nombre).join(", ");
+
+  try {
+    for (const area of areas) {
+      if (senal.aborted) break;
+      if (bolsas.length && area.remoto !== false) {
+        const li = paso(`${area.nombre}: bolsas de empleo remoto…`);
+        const { ofertas, errores } = await buscarEnBolsas(bolsas, area, perfil);
+        const antes = nuevas.length; agregar(ofertas, area);
+        li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en bolsas remotas` + (errores.length ? ` (sin respuesta: ${errores.map(e => e.split(":")[0]).join(", ")})` : "");
+      }
+      if (usarWeb) {
+        const li = paso(`${area.nombre}: buscando en la web con IA (puede tardar 1 minuto)…`);
+        try {
+          const r = await llamarJSON({
+            perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BUSCADOR, maxTokens: 4000, senal,
+            mensaje: P.promptBuscar(perfil, area, modTexto), herramientas: [herramientaBusqueda(5)], alGastar: gastar,
+          });
+          const lista = ((r.json && r.json.ofertas) || []).filter(o => urlSegura(o.url));
+          const antes = nuevas.length; agregar(lista, area);
+          li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en la web`;
+        } catch (e) {
+          if (e.name === "AbortError") throw e;
+          li.textContent = `${area.nombre}: la búsqueda web falló (${e.message})`;
+          li.className = "error";
+          if (e.tipo === "clave" || e.tipo === "saldo" || e.tipo === "busqueda") throw e;
+        }
+      }
+    }
+
+    if (nuevas.length) {
+      const li = paso(`Evaluando ${nuevas.length} ofertas contra tu CV…`);
+      for (let i = 0; i < nuevas.length; i += 12) {
+        if (senal.aborted) break;
+        const lote = nuevas.slice(i, i + 12);
+        try {
+          const r = await llamarJSON({
+            perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000, senal,
+            mensaje: P.promptRanking(perfil, lote), alGastar: gastar,
+          });
+          for (const x of (r.json && r.json.ranking) || []) {
+            const o = lote[x.i];
+            if (o) Object.assign(o, { puntaje: x.puntaje, elegible: x.elegible, motivo: x.motivo });
+          }
+        } catch (e) { if (e.name === "AbortError") throw e; console.warn(e); }
+        li.textContent = `Evaluando ofertas… ${Math.min(i + 12, nuevas.length)}/${nuevas.length}`;
+      }
+      li.textContent = `✓ ${nuevas.length} ofertas evaluadas.`;
+    } else {
+      paso("No aparecieron ofertas nuevas. Prueba con más áreas, otras modalidades o vuelve en unos días.");
+    }
+  } catch (e) { manejarError(e); }
+  finally {
+    if (nuevas.length) {
+      // Las no elegibles se guardan igual, pero ocultas por defecto
+      nuevas.sort((a, b) => (b.puntaje ?? -1) - (a.puntaje ?? -1));
+      perfil.ofertas = [...nuevas, ...perfil.ofertas];
+      guardar();
+    }
+    ocupado = false; cancelador = null;
+    if ($("#buscar")) { $("#buscar").disabled = false; $("#cancelar").hidden = true; pintarResultados(); }
+  }
+}
+
+let filtro = { min: 0, soloElegibles: true, texto: "" };
+
+function pintarResultados() {
+  const cont = $("#resultados");
+  if (!cont) return;
+  if (!perfil.ofertas.length) { cont.innerHTML = ""; return; }
+  const t = filtro.texto.toLowerCase();
+  const lista = perfil.ofertas.filter(o =>
+    (o.puntaje ?? 0) >= filtro.min
+    && (!filtro.soloElegibles || o.elegible !== false)
+    && (!t || `${o.titulo} ${o.empresa} ${o.ubicacion}`.toLowerCase().includes(t)))
+    .sort((a, b) => (b.encontrada || "").slice(0, 10).localeCompare((a.encontrada || "").slice(0, 10)) || (b.puntaje ?? -1) - (a.puntaje ?? -1));
+  cont.innerHTML = `
+    <div class="filtros tarjeta">
+      <label>Match mínimo <input type="range" id="f-min" min="0" max="90" step="10" value="${filtro.min}"> <strong id="f-min-v">${filtro.min}</strong></label>
+      <label class="check"><input type="checkbox" id="f-eleg" ${filtro.soloElegibles ? "checked" : ""}> Ocultar las que no son para tu ubicación</label>
+      <input type="search" id="f-texto" placeholder="Filtrar por puesto, empresa o lugar" value="${esc(filtro.texto)}">
+      <span class="nota">${lista.length} de ${perfil.ofertas.length}</span>
+    </div>
+    <ul class="ofertas">${lista.map(tarjetaOferta).join("") || `<li class="nota">Ninguna oferta con estos filtros.</li>`}</ul>`;
+  $("#f-min").oninput = e => { filtro.min = +e.target.value; $("#f-min-v").textContent = filtro.min; };
+  $("#f-min").onchange = () => pintarResultados();
+  $("#f-eleg").onchange = e => { filtro.soloElegibles = e.target.checked; pintarResultados(); };
+  $("#f-texto").onchange = e => { filtro.texto = e.target.value; pintarResultados(); };
+  $$(".descartar").forEach(b => b.onclick = () => {
+    const i = perfil.ofertas.findIndex(o => o.id === b.dataset.id);
+    if (i >= 0) { perfil.vistas.push(perfil.ofertas[i].clave); perfil.ofertas.splice(i, 1); guardar(); pintarResultados(); }
+  });
+}
+
+function insignia(p) {
+  if (p == null) return `<span class="insignia gris" title="Sin evaluar">—</span>`;
+  const c = p >= 75 ? "alta" : p >= 55 ? "media" : "baja";
+  return `<span class="insignia ${c}" title="Match estimado con tu CV">${Math.round(p)}%</span>`;
+}
+
+function tarjetaOferta(o) {
+  const url = urlSegura(o.url);
+  const postulada = perfil.historial.some(h => h.ofertaId === o.id);
+  return `<li class="oferta">
+    ${insignia(o.puntaje)}
+    <div class="oferta-info">
+      <h3>${esc(o.titulo)}</h3>
+      <p class="oferta-meta"><strong>${esc(o.empresa)}</strong> · ${esc(o.ubicacion || "")} ${o.modalidad ? `· ${esc(o.modalidad)}` : ""}
+        ${o.salario ? `· ${esc(o.salario)}` : ""}</p>
+      ${o.motivo ? `<p class="oferta-motivo">${o.elegible === false ? "⚠️ " : ""}${esc(o.motivo)}</p>` : ""}
+      <p class="oferta-fuente">${esc(o.fuente || "")}${o.fecha ? " · publicada " + esc(o.fecha) : ""} · ${esc(o.area || "")}${postulada ? ' · <span class="ok">CV generado</span>' : ""}</p>
+    </div>
+    <div class="oferta-acciones">
+      ${url ? `<a class="boton secundario" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver oferta</a>` : ""}
+      <a class="boton primario" href="#/adaptar/${esc(o.id)}">Adaptar CV</a>
+      <button class="mini descartar" data-id="${esc(o.id)}" title="No me interesa">Descartar</button>
+    </div>
+  </li>`;
+}
+
+// ---------------------------------------------------------------- adaptar
+function vistaAdaptar(id) {
+  const oferta = id ? perfil.ofertas.find(o => o.id === id) || perfil.historial.find(h => h.id === id)?.oferta : null;
+  const s = { oferta: oferta ? structuredClone(oferta) : { id: A.nuevoId(), titulo: "", empresa: "", url: "", descripcion: "" }, analisis: null, resultado: null };
+  if (oferta && !oferta.descripcion && oferta.resumen) s.oferta.descripcion = "";
+  app.innerHTML = `
+  <section class="tarjeta">
+    <h1>Adaptar mi CV</h1>
+    <div id="a-oferta"></div>
+  </section>
+  <section id="a-analisis"></section>
+  <section id="a-preguntas"></section>
+  <section id="a-resultado"></section>`;
+  pintarOfertaAdaptar(s);
+}
+
+function textoOferta(o) {
+  return [o.titulo && `Puesto: ${o.titulo}`, o.empresa && `Empresa: ${o.empresa}`, o.ubicacion && `Ubicación: ${o.ubicacion}`,
+    o.modalidad && `Modalidad: ${o.modalidad}`, o.restriccion_remoto && `Restricción de remoto: ${o.restriccion_remoto}`,
+    o.salario && `Salario: ${o.salario}`, "", o.descripcion || o.resumen || ""].filter(x => x !== undefined && x !== null && x !== false).join("\n");
+}
+
+function pintarOfertaAdaptar(s) {
+  const o = s.oferta;
+  const c = $("#a-oferta");
+  const corta = (o.descripcion || "").length < 400;
+  c.innerHTML = `
+    ${o.titulo ? `<p class="oferta-meta"><strong>${esc(o.titulo)}</strong> · ${esc(o.empresa)} · ${esc(o.ubicacion || "")}
+       ${urlSegura(o.url) ? ` · <a href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">ver oferta</a>` : ""}</p>` : ""}
+    <div class="rejilla">
+      <label class="campo ancho"><span>Enlace de la oferta</span>
+        <span class="en-linea"><input id="a-url" type="url" value="${esc(o.url)}" placeholder="https://...">
+        <button class="secundario" id="a-traer">Traer texto de la oferta</button></span>
+        <small>Funciona con la mayoría de portales. Si alguno no deja leerla (LinkedIn a veces), copia y pega el texto abajo.</small></label>
+    </div>
+    <label class="campo"><span>Texto de la oferta ${corta && o.resumen ? '<small class="error">— solo hay un resumen; trae o pega la oferta completa para un mejor resultado</small>' : ""}</span>
+      <textarea id="a-jd" rows="10" placeholder="Pega aquí la descripción completa del puesto">${esc(o.descripcion || o.resumen || "")}</textarea></label>
+    <div class="acciones"><button class="primario" id="a-analizar">Analizar mi match</button><span class="nota" id="a-estado"></span></div>`;
+  $("#a-url").oninput = e => { o.url = e.target.value.trim(); };
+  $("#a-jd").oninput = e => { o.descripcion = e.target.value; };
+  $("#a-traer").onclick = () => traerOferta(s);
+  $("#a-analizar").onclick = () => analizar(s);
+  if (urlSegura(o.url) && corta && !s.intentoTraer) { s.intentoTraer = true; traerOferta(s); }
+}
+
+async function traerOferta(s) {
+  const o = s.oferta;
+  if (!urlSegura(o.url)) return aviso("Escribe un enlace válido (https://...).", "error");
+  const est = $("#a-estado");
+  est.textContent = "Leyendo la oferta desde el enlace…";
+  $("#a-traer").disabled = true;
+  try {
+    const r = await llamarJSON({
+      perfil, modelo: "claude-haiku-5-5", sistema: P.SISTEMA_EXTRACTOR, maxTokens: 6000,
+      mensaje: P.promptExtraer(o.url), herramientas: [herramientaFetch()], alGastar: gastar,
+    });
+    const d = r.json || {};
+    if (d.accesible === false || !d.descripcion) throw new Error("La página no se pudo leer. Copia y pega el texto de la oferta.");
+    o.descripcion = d.descripcion;
+    for (const k of ["titulo", "empresa", "ubicacion", "modalidad"]) if (d[k] && !o[k]) o[k] = d[k];
+    est.textContent = "✓ Oferta cargada.";
+    pintarOfertaAdaptar(s);
+    $("#a-estado").textContent = "✓ Oferta cargada.";
+  } catch (e) {
+    est.textContent = e instanceof ErrorIA ? e.message : (e.message || "No se pudo leer la página.");
+    est.className = "nota error";
+  } finally { if ($("#a-traer")) $("#a-traer").disabled = false; }
+}
+
+async function analizar(s) {
+  const o = s.oferta;
+  o.descripcion = $("#a-jd").value.trim();
+  if (o.descripcion.length < 150) return aviso("Pega el texto completo de la oferta (es demasiado corto).", "error");
+  const btn = $("#a-analizar"); btn.disabled = true;
+  const est = $("#a-estado"); est.className = "nota"; est.textContent = "Analizando como lo haría un reclutador (30-60 segundos)…";
+  try {
+    const r = await llamarJSON({
+      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_RECLUTADOR, maxTokens: 6000,
+      mensaje: P.promptAnalisis(perfil, textoOferta(o), textoHechos()), alGastar: gastar,
+    });
+    s.analisis = r.json;
+    for (const [k, v] of [["titulo", "puesto"], ["empresa", "empresa"], ["ubicacion", "ubicacion"]]) if (!o[k] && s.analisis[v]) o[k] = s.analisis[v];
+    est.textContent = "";
+    pintarAnalisis(s);
+    pintarPreguntas(s);
+    $("#a-analisis").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { manejarError(e); est.textContent = ""; }
+  finally { btn.disabled = false; }
+}
+
+function pintarAnalisis(s) {
+  const a = s.analisis, d = a.desglose || {};
+  const elig = a.elegible === false ? `<p class="alerta">⚠️ Puede que no seas elegible: ${esc(a.motivo_elegibilidad)}</p>`
+    : a.elegible ? `<p class="ok">✓ Elegible desde tu ubicación. ${esc(a.motivo_elegibilidad)}</p>` : "";
+  $("#a-analisis").innerHTML = `<div class="tarjeta">
+    <div class="analisis-cab">${insignia(a.puntuacion)}<div><h2>Match de tu CV actual: ${Math.round(a.puntuacion || 0)}/100</h2>
+      <p class="nota">Obligatorios ${d.obligatorios ?? "?"}/50 · Deseables ${d.deseables ?? "?"}/20 · Nivel ${d.seniority ?? "?"}/15 · Industria ${d.industria ?? "?"}/15</p></div></div>
+    <p>${esc(a.justificacion)}</p>
+    ${elig}
+    ${(a.eliminatorios || []).some(x => x.cumple !== "si") ? `<h3>Requisitos eliminatorios a revisar</h3><ul>${a.eliminatorios.filter(x => x.cumple !== "si").map(x => `<li><span class="estado-${x.cumple === "no" ? "no" : "parcial"}">${esc(x.cumple)}</span> ${esc(x.requisito)} <small>${esc(x.detalle)}</small></li>`).join("")}</ul>` : ""}
+    <div class="dos-col">
+      <div><h3>Palabras clave que faltan</h3><p class="cv-chips">${(a.palabras_clave_faltantes || []).map(esc).join(" · ")}</p></div>
+      <div><h3>Lo que un reclutador vería primero</h3><ul>${(a.red_flags || []).map(r => `<li><strong>${esc(r.flag)}</strong> — ${esc(r.como_corregir)}</li>`).join("")}</ul></div>
+    </div>
+    <details><summary>Requisitos de la oferta (${(a.requisitos || []).length})</summary>
+      <ul class="requisitos">${(a.requisitos || []).map(r => `<li><span class="estado-${estadoClase(r.estado)}">${esc(r.estado.replace(/_/g, " "))}</span>
+        ${esc(r.requisito)} <small>${esc(r.evidencia)}</small></li>`).join("")}</ul></details>
+    ${(a.sugerencias || []).length ? `<details><summary>Sugerencias para subir el match</summary><ul>${a.sugerencias.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+  </div>`;
+}
+
+function estadoClase(e) {
+  return /^cumple/.test(e) ? "si" : e === "parcial" ? "parcial" : e === "no_aparece" ? "pregunta" : "no";
+}
+
+function pintarPreguntas(s) {
+  const reqs = (s.analisis.requisitos || []).filter(r => (r.estado === "no_aparece" || r.estado === "parcial") && r.pregunta);
+  s.respuestas = reqs.map(r => {
+    const previo = perfil.hechos.find(h => h.requisito.toLowerCase() === r.requisito.toLowerCase());
+    return { requisito: r.requisito, pregunta: r.pregunta, tiene: previo ? previo.tiene : "", respuesta: previo ? previo.respuesta : "" };
+  });
+  const c = $("#a-preguntas");
+  c.innerHTML = `<div class="tarjeta">
+    <h2>${reqs.length ? "Antes de escribir tu CV: lo que tu CV no dice" : "Tu CV adaptado"}</h2>
+    ${reqs.length ? `<p>Responde solo lo que sea cierto. Lo que confirmes se usa en este CV y queda guardado para próximas ofertas. Puedes dejar en blanco lo que no aplique.</p>
+    <ol class="preguntas">${s.respuestas.map((r, i) => `<li>
+      <p><strong>${esc(r.pregunta)}</strong><br><small>${esc(r.requisito)}</small></p>
+      <div class="segmentado">${[["si", "Sí"], ["parcial", "En parte / solo formación"], ["no", "No"]].map(([v, t]) =>
+        `<label><input type="radio" name="p${i}" value="${v}" ${r.tiene === v ? "checked" : ""}>${t}</label>`).join("")}</div>
+      <input class="detalle" data-i="${i}" placeholder="Detalle (dónde, cuánto tiempo, con qué resultado)" value="${esc(r.respuesta)}">
+    </li>`).join("")}</ol>` : `<p>Tu CV ya cubre los requisitos principales.</p>`}
+    <div class="rejilla">
+      <label class="campo"><span>Idioma del CV</span><select id="g-idioma">
+        <option value="es" ${s.analisis.idioma_oferta !== "en" ? "selected" : ""}>Español</option>
+        <option value="en" ${s.analisis.idioma_oferta === "en" ? "selected" : ""}>Inglés</option></select></label>
+      <label class="campo"><span>Largo máximo</span><select id="g-paginas"><option value="1">1 página</option><option value="2" selected>2 páginas</option><option value="3">3 páginas</option></select></label>
+      <label class="check"><input type="checkbox" id="g-carta"> Generar también carta de presentación</label>
+    </div>
+    <div class="acciones"><button class="primario" id="generar">Generar mi CV adaptado</button><span class="nota" id="g-estado"></span></div>
+  </div>`;
+  $$(".preguntas input[type=radio]").forEach(x => x.onchange = () => { s.respuestas[+x.name.slice(1)].tiene = x.value; });
+  $$(".preguntas .detalle").forEach(x => x.oninput = () => { s.respuestas[+x.dataset.i].respuesta = x.value.trim(); });
+  $("#generar").onclick = () => generar(s);
+}
+
+function guardarRespuestas(s) {
+  for (const r of s.respuestas || []) {
+    if (!r.tiene) continue;
+    const i = perfil.hechos.findIndex(h => h.requisito.toLowerCase() === r.requisito.toLowerCase());
+    const h = { requisito: r.requisito, respuesta: r.respuesta, tiene: r.tiene, fecha: new Date().toISOString() };
+    if (i >= 0) perfil.hechos[i] = h; else perfil.hechos.push(h);
+  }
+  guardar();
+}
+
+async function generar(s) {
+  guardarRespuestas(s);
+  const idioma = $("#g-idioma").value, paginas = $("#g-paginas").value, carta = $("#g-carta").checked;
+  const btn = $("#generar"); btn.disabled = true;
+  const est = $("#g-estado"); est.textContent = "Escribiendo tu CV (1-2 minutos)…";
+  try {
+    const jd = textoOferta(s.oferta);
+    const r = await llamarJSON({
+      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_REDACTOR, maxTokens: 12000,
+      mensaje: P.promptReescritura(perfil, jd, s.analisis, textoHechos(), idioma, paginas), alGastar: gastar,
+    });
+    const res = r.json;
+    if (!res || !res.cv) throw new ErrorIA("La IA no devolvió el CV. Intenta de nuevo.", "formato");
+    let textoCarta = "";
+    if (carta) {
+      est.textContent = "Escribiendo la carta…";
+      const rc = await llamar({ perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_CARTA, maxTokens: 2000, mensaje: P.promptCarta(perfil, jd, res.cv, idioma), alGastar: gastar });
+      textoCarta = rc.texto.trim();
+    }
+    const entrada = {
+      id: A.nuevoId(), ofertaId: s.oferta.id, fecha: new Date().toISOString(), estado: "por aplicar",
+      titulo: s.oferta.titulo || s.analisis.puesto, empresa: s.oferta.empresa || s.analisis.empresa, url: s.oferta.url,
+      puntaje: s.analisis.puntuacion, idioma, cv: res.cv, carta: textoCarta,
+      incluidas: res.palabras_clave_incluidas || [], noIncluidas: res.palabras_clave_no_incluidas || [],
+      oferta: { ...s.oferta, descripcion: (s.oferta.descripcion || "").slice(0, 6000) },
+    };
+    perfil.historial.unshift(entrada);
+    guardar();
+    est.textContent = "";
+    pintarResultado(entrada);
+    $("#a-resultado").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { manejarError(e); est.textContent = ""; }
+  finally { btn.disabled = false; }
+}
+
+function pintarResultado(h) {
+  const c = $("#a-resultado");
+  c.innerHTML = `<div class="tarjeta">
+    <h2>Tu CV para ${esc(h.titulo)} · ${esc(h.empresa)}</h2>
+    <div class="acciones">
+      <button class="primario" id="r-word">Descargar Word</button>
+      <button class="secundario" id="r-pdf">Imprimir / guardar PDF</button>
+      ${h.carta ? `<button class="secundario" id="r-carta">Descargar carta (Word)</button><button class="secundario" id="r-copiar">Copiar carta</button>` : ""}
+      ${urlSegura(h.url) ? `<a class="boton secundario" href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">Ir a la oferta</a>` : ""}
+    </div>
+    ${(h.noIncluidas || []).length ? `<p class="nota">No se incluyeron porque tu CV y tus respuestas no las respaldan: ${h.noIncluidas.map(x => esc(x.palabra)).join(", ")}.</p>` : ""}
+    <p class="nota">Revisa el CV antes de enviarlo. Queda guardado en «Mis postulaciones».</p>
+    <div class="vista-cv">${cvHTML(h.cv, h.idioma)}</div>
+    ${h.carta ? `<h3>Carta de presentación</h3><div class="carta">${esc(h.carta).replace(/\n/g, "<br>")}</div>` : ""}
+  </div>`;
+  conectarDescargas(h);
+}
+
+function conectarDescargas(h, raiz = document) {
+  const base = `CV_${nombreSeguro(perfil.nombre)}_${nombreSeguro(h.empresa)}`;
+  const w = $("#r-word", raiz); if (w) w.onclick = async () => descargar(await cvDocx(h.cv, h.idioma), base + ".docx");
+  const p = $("#r-pdf", raiz); if (p) p.onclick = () => imprimirCV(h.cv, h.idioma);
+  const c = $("#r-carta", raiz); if (c) c.onclick = async () => descargar(await cartaDocx(h.carta, perfil.nombre), `Carta_${nombreSeguro(perfil.nombre)}_${nombreSeguro(h.empresa)}.docx`);
+  const cp = $("#r-copiar", raiz); if (cp) cp.onclick = async () => { await navigator.clipboard.writeText(h.carta); aviso("Carta copiada."); };
+}
+
+// ---------------------------------------------------------------- historial
+const ESTADOS = ["por aplicar", "aplicado", "entrevista", "oferta", "rechazado", "descartado"];
+
+function vistaHistorial(id) {
+  if (id) {
+    const h = perfil.historial.find(x => x.id === id);
+    if (h) {
+      app.innerHTML = `<section class="tarjeta"><a href="#/historial">← Mis postulaciones</a></section><section id="a-resultado"></section>`;
+      pintarResultado(h);
+      return;
+    }
+  }
+  const hs = perfil.historial;
+  const cuenta = ESTADOS.map(e => [e, hs.filter(h => h.estado === e).length]).filter(([, n]) => n);
+  app.innerHTML = `<section class="tarjeta">
+    <h1>Mis postulaciones</h1>
+    ${hs.length ? `<p class="nota">${cuenta.map(([e, n]) => `${n} ${e}`).join(" · ")}</p>
+    <div class="tabla-envoltura"><table class="tabla">
+      <thead><tr><th>Puesto</th><th>Empresa</th><th>Match</th><th>CV creado</th><th>Estado</th><th></th></tr></thead>
+      <tbody>${hs.map(h => `<tr>
+        <td><a href="#/historial/${esc(h.id)}">${esc(h.titulo)}</a></td><td>${esc(h.empresa)}</td><td>${insignia(h.puntaje)}</td>
+        <td>${fecha(h.fecha)}</td>
+        <td><select class="h-estado" data-id="${esc(h.id)}">${ESTADOS.map(e => `<option ${h.estado === e ? "selected" : ""}>${e}</option>`).join("")}</select></td>
+        <td class="acciones-fila">${urlSegura(h.url) ? `<a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer" title="Abrir la oferta">↗</a>` : ""}
+          <button class="mini h-borrar" data-id="${esc(h.id)}" title="Borrar">✕</button></td></tr>`).join("")}</tbody>
+    </table></div>` : `<p>Aún no has generado CVs. Busca ofertas o pega una oferta en <a href="#/adaptar">Adaptar CV</a>.</p>`}
+  </section>`;
+  $$(".h-estado").forEach(s => s.onchange = () => { perfil.historial.find(h => h.id === s.dataset.id).estado = s.value; guardar(); vistaHistorial(); });
+  $$(".h-borrar").forEach(b => b.onclick = () => {
+    if (!confirm("¿Borrar esta postulación y su CV generado?")) return;
+    perfil.historial = perfil.historial.filter(h => h.id !== b.dataset.id); guardar(); vistaHistorial();
+  });
+}
+
+// ---------------------------------------------------------------- arranque
+enrutar();

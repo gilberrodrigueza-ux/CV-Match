@@ -1,0 +1,272 @@
+// Prompts. Regla central: NUNCA inventar datos del candidato.
+
+export const REGLA_NO_INVENTAR = `
+REGLA ABSOLUTA — NO INVENTAR:
+- Solo puedes usar información que aparezca en (a) el CV BASE o (b) los HECHOS CONFIRMADOS por el candidato.
+- Prohibido inventar empresas, puestos, fechas, clientes, certificaciones, herramientas, cifras, porcentajes,
+  tamaños de equipo, presupuestos o logros. Si una cifra no existe en las fuentes, NO la crees.
+- Si un hecho confirmado dice "no" o "solo formación", respétalo exactamente (no lo conviertas en experiencia).
+- Un curso nunca se presenta como certificación. Una certificación no obtenida no aparece como obtenida.
+- Empresas, puestos oficiales y fechas se copian tal cual del CV base.
+- Puedes reformular, reordenar, priorizar, usar sinónimos del mismo concepto y adoptar la terminología de la
+  oferta SOLO cuando describe lo mismo que ya está respaldado.`;
+
+export const ESTILO_HUMANO = `
+ESTILO HUMANO (el CV no debe sonar generado por IA):
+- Verbos concretos y variados; nada de "spearheaded", "leveraged", "orchestrated", "synergy", "cutting-edge",
+  "dynamic", "passionate", "results-driven", "proven track record", ni sus equivalentes en español.
+- Sin guiones largos (—) para unir ideas; usa comas o punto.
+- Frases de longitud variada, sin la misma estructura repetida en todos los bullets.
+- Nada de adjetivos vacíos; deja que los hechos hablen.`;
+
+export function hoy() { return new Date().toISOString().slice(0, 10); }
+
+export function reglaElegibilidad(p) {
+  const m = new Set(p.modalidades || []);
+  const ok = [];
+  if (m.has("remoto_mundial")) ok.push(`puestos 100 % remotos que contraten desde cualquier país o explícitamente desde ${p.pais}`);
+  if (m.has("remoto_region")) ok.push(`puestos 100 % remotos abiertos a la región ${p.region || "LATAM"} (que incluye ${p.pais})`);
+  if (m.has("mi_pais")) ok.push(`puestos ubicados en ${p.pais} (presencial, híbrido o remoto)`);
+  if (m.has("otros_paises") && (p.paisesDestino || []).length) ok.push(`puestos presenciales o híbridos en ${p.paisesDestino.join(", ")} (acepta reubicarse)`);
+  if (!ok.length) ok.push(`puestos 100 % remotos que contraten desde ${p.pais}`);
+  return `El candidato vive en ${p.ciudad ? p.ciudad + ", " : ""}${p.pais || "(país no indicado)"}.
+Solo le sirven: ${ok.map((x, i) => `(${String.fromCharCode(97 + i)}) ${x}`).join("; ")}.
+NO es elegible si: el remoto está restringido a otro país o región que no incluye ${p.pais} (ej. "US only",
+"must reside in EU", "Canada only"), exige residencia/permiso de trabajo de otro país que el candidato no tiene,
+o es presencial/híbrido en un lugar que no está en la lista anterior. Usa null solo si de verdad no se puede saber.`;
+}
+
+// ---------- Lectura inicial del CV ----------
+export const SISTEMA_LECTOR = `Eres un asistente que lee CVs y extrae datos con precisión. No inventas nada: si un dato
+no aparece, lo dejas vacío. Respondes SOLO con JSON válido.`;
+
+export function promptLeerCV(cv, campos) {
+  return `Lee este CV y devuelve sus datos.
+
+=== CV ===
+${cv}
+
+Campos profesionales disponibles (elige el que mejor encaje): ${campos}
+
+Devuelve SOLO este JSON:
+{
+  "nombre": "", "email": "", "telefono": "", "linkedin": "", "ciudad": "", "pais": "",
+  "anos_experiencia": 0,
+  "seniority": "junior|semi-senior|senior|lead|gerencia|dirección",
+  "idiomas": "idiomas y nivel tal como aparecen, ej. Español nativo, Inglés C1",
+  "campo_sugerido": "id del campo",
+  "resumen": "resumen de 80-120 palabras del perfil: roles, años, tecnologías/herramientas, industrias, certificaciones y logros clave, solo con datos del CV"
+}`;
+}
+
+// ---------- Búsqueda web de ofertas ----------
+export const SISTEMA_BUSCADOR = `Eres un investigador del mercado laboral internacional. Usas la búsqueda web para encontrar
+ofertas de empleo REALES y VIGENTES. Nunca inventas ofertas, empresas ni enlaces: cada oferta que devuelves debe
+venir de un resultado de búsqueda que hayas visto, con su enlace directo. Respondes SOLO con JSON válido.`;
+
+export function promptBuscar(p, area, modalidadesTexto) {
+  const idioma = p.idiomaOfertas === "es" ? "solo ofertas en español" : p.idiomaOfertas === "en" ? "solo ofertas en inglés" : "ofertas en español o inglés";
+  return `Busca ofertas de empleo publicadas recientemente (últimas 4 semanas; hoy es ${hoy()}) para este candidato.
+
+ÁREA A BUSCAR: ${area.nombre}
+Títulos y términos típicos: ${area.consulta}
+Nivel del candidato: ${p.seniority || "no indicado"}
+Resumen del candidato: ${p.resumenCV || "(sin resumen)"}
+Dónde puede trabajar:
+${reglaElegibilidad(p)}
+Modalidades buscadas: ${modalidadesTexto}
+Idioma: ${idioma}.
+${p.excluir ? "Excluye ofertas que mencionen en el título: " + p.excluir : ""}
+${p.salarioMinimo ? "Salario mínimo deseado (si la oferta lo indica): " + p.salarioMinimo : ""}
+
+Cómo buscar (máximo 5 búsquedas):
+- Prioriza páginas de la oferta en sí: portales de empleo de las empresas y ATS (Greenhouse, Lever, Workable, Ashby,
+  SmartRecruiters, Workday, BambooHR), LinkedIn Jobs, Indeed, Glassdoor, Computrabajo, Bumeran, Get on Board,
+  We Work Remotely, Remote OK, Working Nomads, Himalayas, Remote.co y bolsas locales del país.
+- Para remoto usa términos como "remote", "remoto", "work from anywhere", "${p.region || "LATAM"}" y el país del candidato.
+- Descarta páginas de listados genéricos sin una oferta concreta, ofertas cerradas o de más de 6 semanas.
+- Descarta lo que claramente NO sea elegible según las reglas de dónde puede trabajar.
+
+Devuelve SOLO este JSON (máximo 8 ofertas, las más relevantes primero; [] si no encontraste ninguna real):
+{"ofertas": [{
+  "titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
+  "restriccion_remoto": "a qué países/regiones está abierto el remoto, si lo dice",
+  "url": "enlace directo a la oferta", "fuente": "sitio donde está publicada",
+  "fecha": "fecha de publicación si aparece", "salario": "", "idioma": "es|en",
+  "resumen": "2-3 frases con responsabilidades y requisitos clave"
+}]}`;
+}
+
+// ---------- Ranking rápido ----------
+export const SISTEMA_RANKER = `Eres un reclutador que hace un primer filtro rápido de ofertas para un candidato.
+Eres realista: no infles puntajes. Respondes SOLO con JSON válido.`;
+
+export function promptRanking(p, ofertas) {
+  const lista = ofertas.map((o, i) => `[${i}] ${o.titulo} — ${o.empresa} — ${o.ubicacion || ""} (${o.modalidad || "?"}${o.restriccion_remoto ? "; " + o.restriccion_remoto : ""})
+${(o.resumen || o.descripcion || "").slice(0, 700)}`).join("\n\n");
+  return `Perfil del candidato:
+${p.resumenCV || p.cvTexto.slice(0, 3000)}
+Nivel: ${p.seniority || "?"} · Idiomas: ${p.idiomas || "?"}
+Áreas que busca: ${[...(p.areas || []), ...(p.areasPropias || [])].join(", ")}
+
+${reglaElegibilidad(p)}
+
+Ofertas:
+${lista}
+
+Para cada oferta:
+- "puntaje" 0-100: qué tan bien encaja el perfil (requisitos principales, nivel, industria). 80+ = muy buen
+  encaje, 60-79 = encaje razonable con brechas, <60 = poco encaje.
+- "elegible": true/false/null según las reglas de dónde puede trabajar.
+- "motivo": una frase corta (máximo 20 palabras) en español.
+
+Devuelve SOLO: {"ranking": [{"i": 0, "puntaje": 0, "elegible": true, "motivo": ""}]}`;
+}
+
+// ---------- Análisis detallado ----------
+export const SISTEMA_RECLUTADOR = `Eres un reclutador senior de la empresa que publica la oferta. Evalúas CVs con
+criterio exigente y realista. Respondes SIEMPRE en JSON válido, con textos explicativos en español.` + REGLA_NO_INVENTAR;
+
+export function promptAnalisis(p, jd, hechos) {
+  return `Analiza mi CV contra esta oferta.
+
+=== OFERTA ===
+${jd}
+
+=== CV BASE ===
+${p.cvTexto}
+
+=== HECHOS CONFIRMADOS POR EL CANDIDATO (cuentan como evidencia, pero NO están escritos en el CV) ===
+${hechos || "(ninguno)"}
+
+=== DÓNDE PUEDE TRABAJAR ===
+${reglaElegibilidad(p)}
+
+Tareas:
+1. Puntuación de match sobre 100 del CV TAL COMO ESTÁ ESCRITO, con esta rúbrica fija (súmala):
+   - obligatorios (0-50): proporción de requisitos obligatorios cumplidos × 50 (cumple = 1, parcial = 0.5)
+   - deseables (0-20): proporción de requisitos deseables cumplidos × 20
+   - seniority (0-15): ajuste de años, nivel y alcance. Estar sobrecalificado NO resta.
+   - industria (0-15): experiencia en la misma industria o tipo de entorno.
+2. Las 5 palabras clave más importantes de la oferta que FALTAN en el CV (términos que un ATS buscaría).
+3. Las 3 red flags que un reclutador detectaría en menos de 10 segundos.
+4. Requisitos de la oferta (máximo 15, los más importantes) con su estado considerando CV + hechos confirmados:
+   "cumple" (está en el CV), "cumple_por_hecho" (lo confirmó el candidato), "parcial",
+   "no_tiene_confirmado" (el candidato confirmó que NO lo tiene), "no_aparece" (no hay evidencia: hay que preguntar).
+   Para "no_aparece" y "parcial" sin hecho confirmado, redacta una pregunta corta y concreta para el candidato.
+5. Requisitos eliminatorios (años mínimos, título, certificación obligatoria, idioma, residencia o permiso de trabajo,
+   zona horaria, disponibilidad, viajes, presencialidad): si el candidato cumple "si", "no" o "desconocido".
+6. Elegibilidad según DÓNDE PUEDE TRABAJAR (true/false/null) y por qué.
+7. Máximo 6 sugerencias concretas para subir el match.
+
+Textos breves: "evidencia" y "pregunta" de máximo 20 palabras.
+
+Devuelve SOLO este JSON:
+{
+  "empresa": "", "puesto": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
+  "idioma_oferta": "es|en",
+  "elegible": true, "motivo_elegibilidad": "",
+  "puntuacion": 0,
+  "desglose": {"obligatorios": 0, "deseables": 0, "seniority": 0, "industria": 0},
+  "justificacion": "",
+  "eliminatorios": [{"requisito": "", "cumple": "si|no|desconocido", "detalle": ""}],
+  "palabras_clave_faltantes": [""],
+  "red_flags": [{"flag": "", "como_corregir": ""}],
+  "requisitos": [{"requisito": "", "tipo": "obligatorio|deseable", "estado": "", "evidencia": "", "pregunta": ""}],
+  "sugerencias": [""]
+}`;
+}
+
+// ---------- Reescritura del CV ----------
+export const SISTEMA_REDACTOR = `Eres un redactor experto de CVs para el mercado internacional y conoces cómo filtran los ATS
+(Workday, Greenhouse, Lever, Taleo, iCIMS). Escribes bullets con la lógica XYZ (qué lograste, cómo se midió, cómo lo
+hiciste) con redacción natural, nunca con la plantilla literal. Respondes SIEMPRE en JSON válido.` + REGLA_NO_INVENTAR + ESTILO_HUMANO;
+
+export const ESQUEMA_CV = `{
+  "nombre": "", "titular": "", "contacto": "",
+  "perfil": "",
+  "competencias": [""],
+  "experiencia": [{"empresa": "", "puesto": "", "ubicacion": "", "fechas": "", "bullets": [""]}],
+  "habilidades": [{"categoria": "", "items": ""}],
+  "certificaciones": [""],
+  "educacion": [""],
+  "idiomas": [""]
+}`;
+
+export function promptReescritura(p, jd, analisis, hechos, idioma, paginas) {
+  return `Adapta mi CV a esta oferta.
+
+=== OFERTA ===
+${jd}
+
+=== ANÁLISIS DEL RECLUTADOR ===
+Palabras clave faltantes: ${(analisis.palabras_clave_faltantes || []).join(", ")}
+Red flags: ${(analisis.red_flags || []).map(r => r.flag).join("; ")}
+Sugerencias: ${(analisis.sugerencias || []).join("; ")}
+
+=== CV BASE (fuente de verdad) ===
+${p.cvTexto}
+
+=== HECHOS CONFIRMADOS POR EL CANDIDATO (fuente de verdad adicional) ===
+${hechos || "(ninguno)"}
+
+=== DATOS DE CONTACTO ACTUALES (úsalos si el CV no los trae) ===
+${[p.nombre, p.email, p.telefono, p.linkedin, [p.ciudad, p.pais].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+
+Instrucciones:
+- Idioma del CV final: ${idioma === "en" ? "inglés" : "español"}.
+- Incluye las palabras clave faltantes SOLO si están respaldadas por el CV o los hechos confirmados; si no,
+  repórtalas en "palabras_clave_no_incluidas".
+- Elimina o neutraliza las red flags sin mentir (reordenar, reenfocar, aclarar, quitar ruido).
+- Bullets con lógica XYZ en redacción natural y variada. Las métricas solo pueden ser las que existen en las
+  fuentes; si no hay cifra, usa un resultado verificable cualitativo.
+- Prioriza lo relevante para la oferta: bullets más relevantes primero; recorta lo irrelevante.
+- Ajusta titular, perfil, competencias y habilidades a la terminología de la oferta (sin inventar).
+- Mantén nombre y contacto EXACTOS. Títulos oficiales de puestos tal cual.
+- Roles terminados hace más de 15 años que no aporten a esta oferta se condensan en una sola entrada
+  "${idioma === "en" ? "Earlier Experience" : "Experiencia previa"}" al final. Nunca condenses el rol actual ni uno reciente.
+- Experiencia en orden cronológico inverso. Cada rol aparece una sola vez.
+- Longitud objetivo: máximo ${paginas} páginas.
+- Copia certificaciones y educación tal cual (puedes reordenarlas por relevancia).
+- Si la oferta es remota internacional, indica en el contacto la ciudad y el país del candidato.
+
+Devuelve SOLO este JSON:
+{
+  "cv": ${ESQUEMA_CV},
+  "palabras_clave_incluidas": [""],
+  "palabras_clave_no_incluidas": [{"palabra": "", "motivo": ""}],
+  "cambios": [""]
+}`;
+}
+
+// ---------- Carta de presentación ----------
+export const SISTEMA_CARTA = `Escribes cartas de presentación breves, concretas y humanas. Sin frases hechas ni
+exageraciones. Solo usas hechos del CV y de los hechos confirmados.` + REGLA_NO_INVENTAR + ESTILO_HUMANO;
+
+export function promptCarta(p, jd, cvJson, idioma) {
+  return `Escribe una carta de presentación de 180-250 palabras en ${idioma === "en" ? "inglés" : "español"} para esta oferta.
+
+=== OFERTA ===
+${jd.slice(0, 8000)}
+
+=== CV ADAPTADO ===
+${JSON.stringify(cvJson)}
+
+Estructura: por qué este puesto y esta empresa (concreto, sin adular), 2-3 logros del CV que responden a lo que
+piden, disponibilidad y cierre breve. Sin encabezado de dirección postal. Firma con el nombre del candidato.
+Devuelve SOLO el texto de la carta.`;
+}
+
+// ---------- Extraer una oferta desde un enlace ----------
+export const SISTEMA_EXTRACTOR = `Lees páginas de ofertas de empleo y extraes el texto completo de la oferta sin
+resumir ni inventar. Respondes SOLO con JSON válido.`;
+
+export function promptExtraer(url) {
+  return `Abre esta oferta de empleo con la herramienta web_fetch y extrae su contenido: ${url}
+
+Devuelve SOLO:
+{"titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
+ "descripcion": "texto completo de la oferta: responsabilidades, requisitos, deseables, beneficios, ubicación/restricciones",
+ "accesible": true}
+Si la página no se puede abrir o no contiene una oferta, devuelve {"accesible": false}.`;
+}

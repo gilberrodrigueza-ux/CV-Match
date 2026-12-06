@@ -1,0 +1,18 @@
+/* Hoja del CV: misma apariencia en pantalla y al imprimir */
+.cv-hoja { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: #1d232e; font-size: 10.5pt; line-height: 1.4; }
+.cv-hoja header { text-align: center; margin-bottom: 10px; }
+.cv-hoja h1 { color: #1F4E79; font-size: 20pt; margin: 0 0 2px; letter-spacing: 0; }
+.cv-titular { font-weight: 700; font-size: 11.5pt; margin: 0 0 2px; }
+.cv-contacto { color: #444; font-size: 9.5pt; margin: 0; }
+.cv-hoja h2 { color: #1F4E79; font-size: 11pt; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid #1F4E79; padding-bottom: 2px; margin: 14px 0 6px; }
+.cv-hoja p { margin: 0 0 4px; }
+.cv-hoja ul { margin: 2px 0 6px; padding-left: 18px; }
+.cv-hoja li { margin: 1px 0; }
+.cv-rol { margin-bottom: 6px; break-inside: avoid; }
+.cv-rol-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.cv-fechas { color: #555; font-style: italic; font-size: 9.5pt; }
+@media print {
+  @page { margin: 14mm 15mm; }
+  body { margin: 0; }
+  .cv-hoja { box-shadow: none !important; padding: 0 !important; }
+}

@@ -1,70 +1,85 @@
-# CV Match
+# CV Match (versión web)
 
-**Asistente de búsqueda de empleo con IA:** encuentra ofertas en Costa Rica o remotas contratables desde Costa Rica, calcula el match con tu CV y adapta el CV a cada oferta como lo haría un reclutador, **sin inventar datos**.
+Busca empleos remotos e internacionales que encajan con tu perfil y adapta tu CV a cada oferta con IA, sin inventar datos.
 
-*AI job-search assistant: finds Costa Rica / remote-from-Costa-Rica jobs, scores them against your CV and tailors the CV per posting like a recruiter would, without fabricating experience. Python + Streamlit, multi-LLM (Claude, Gemini, local Ollama).*
+- **Sin servidor y sin cuentas.** Es una página estática: cada visitante crea uno o varios perfiles, que quedan guardados solo en su navegador.
+- **Cada usuario usa su propia API key de Anthropic.** El dueño del sitio no paga nada por el uso de la IA.
+- **Fuentes de ofertas:**
+  - búsqueda web con Claude (LinkedIn, Indeed, portales de empresas y bolsas locales);
+  - bolsas de empleo remoto con API pública: Remotive, Jobicy y Arbeitnow.
+- **Por cada oferta:** puntaje de match, preguntas sobre lo que el CV no dice, CV adaptado en Word o PDF y carta de presentación.
 
----
+## Publicarlo en GitHub Pages (gratis)
 
-## Qué hace
+1. Crea una cuenta en [github.com](https://github.com) si no tienes.
+2. Crea un repositorio nuevo, por ejemplo `cvmatch`. Puede ser público.
+3. Sube todo el contenido de esta carpeta a la raíz del repositorio. Por ejemplo con
+   **Add file → Upload files**, arrastrando las carpetas `css`, `img`, `js` y `vendor`, y los archivos `index.html`, `.nojekyll` y `README.md`.
+4. En el repositorio entra a **Settings → Pages**:
+   - en **Source**, elige **Deploy from a branch**;
+   - en **Branch**, elige `main` y la carpeta `/ (root)`;
+   - pulsa **Save**.
+5. En uno o dos minutos el sitio queda en `https://TU-USUARIO.github.io/cvmatch/`.
 
-**Búsqueda por área, del más barato al más caro**
-- Bolsas remotas con API pública (Remotive, RemoteOK, Himalayas, Jobicy, We Work Remotely, Working Nomads).
-- Portales de empleo de empresas leídos directo, sin IA: Workday, Greenhouse, Lever, SmartRecruiters y Ashby. Se agregan pegando la URL o se descubren solos.
-- Búsqueda web de ofertas locales con **Tavily** (capa gratuita). **Claude** queda como último recurso.
-- Filtro estricto de ubicación: descarta "US only", relocation u oficinas en otro país, aunque la oferta diga "Anywhere".
-- Filtro de perfil y nivel: desarrollo, QA o ventas fuera; junior o intern fuera, configurable.
-- Verifica que la oferta siga abierta antes de mostrarla.
-- Botón **"No me interesa"**: la IA aprende de lo que eliges y descartas.
-- Mide qué fuente y qué área aportan ofertas útiles, y apaga solas las bolsas que no rinden.
+## Usar tu propio dominio
 
-**Match y adaptación del CV**
-- Filtro rápido gratis (Ollama local o Gemini) con rúbrica: tipo de rol 40, tecnologías 40, seniority 20.
-- Análisis de reclutador (Claude) con rúbrica fija: obligatorios 50, deseables 20, seniority 15, industria 15. Entrega las 5 palabras clave que faltan, 3 red flags y los requisitos eliminatorios.
-- Antes de adaptar, **pregunta lo que no está en el CV** y reutiliza las respuestas ya guardadas. Tiene botón ✨ para refrasear la respuesta sin agregar datos.
-- Reescritura con la **fórmula XYZ de Google**, escaneo ATS y una revisión de "reclutador que lee 100 CVs".
-- Auditoría que verifica que cada dato salga del CV o de tus respuestas, y pulido para que el texto suene humano.
-- Salida en DOCX/PDF compatible con ATS, más cover letter, preparación de entrevista e investigación de la empresa.
+1. Compra el dominio en cualquier registrador: Namecheap, Cloudflare, GoDaddy, Porkbun, etc.
+2. En el panel DNS del registrador crea estos registros.
 
-**Multiusuario**
-- Cada persona entra con **usuario y contraseña**. Las contraseñas se guardan con PBKDF2-SHA256 y sal, nunca en texto plano.
-- Cada usuario tiene sus propios datos: CV, claves de API, historial, respuestas, cola, configuración y carpeta de CVs generados.
-- La primera vez que se abre, se crea el administrador. El administrador crea usuarios, restablece contraseñas y define si cualquiera puede registrarse.
-- La búsqueda automática se programa por usuario.
-- Una instalación de una sola persona puede convertirse a multiusuario desde ⚙️ Configuración → 👥 Usuarios, sin perder datos.
+   Si vas a usar un **subdominio**, como `www.tudominio.com` o `cv.tudominio.com`:
+   - un registro `CNAME` con nombre `www` (o `cv`) que apunte a `TU-USUARIO.github.io`.
 
-**Seguimiento y productividad**
-- Historial (SQLite) y embudo con estadísticas por área y por fuente.
-- Integración opcional con Outlook (Microsoft Graph): detecta respuestas de empresas y puede enviarte un resumen diario a tu propio correo.
-- **Banco de respuestas para formularios** de postulación.
-- **Simulador de entrevista** con nota y repregunta.
-- Top 5 de habilidades a aprender, con cursos y un plan de estudio con progreso.
-- Empresas favoritas, ofertas frescas primero, cola persistente.
-- Búsqueda automática programada (Programador de tareas de Windows).
-- Acceso desde el celular en la red local o por Tailscale, con contraseña.
-- Control de gasto: medidor real por llamada, tope mensual y modelo por tarea.
+   Si vas a usar el **dominio raíz** (`tudominio.com`):
+   - cuatro registros `A` que apunten a `185.199.108.153`, `185.199.109.153`, `185.199.110.153` y `185.199.111.153`;
+   - y un `CNAME` de `www` a `TU-USUARIO.github.io`.
+3. En GitHub, en **Settings → Pages → Custom domain**, escribe tu dominio y pulsa **Save**. GitHub crea solo el archivo `CNAME`.
+4. Cuando el DNS propague (de minutos a 24 horas), marca **Enforce HTTPS**.
 
-## Stack
+Recomendación: verifica el dominio en tu cuenta de GitHub (**Settings → Pages → Add a domain**). Así nadie más puede apuntarlo a su propio sitio.
 
-Python 3.11+, Streamlit, Anthropic SDK (Claude), Gemini API, Ollama (IA local), Tavily, python-docx, pdfplumber/pypdf, SQLite, MSAL / Microsoft Graph.
+## Qué necesita cada usuario
 
-## Instalación (Windows)
+- Una API key de Anthropic, que se crea en [console.anthropic.com](https://console.anthropic.com/settings/keys), con saldo cargado en **Billing**.
+- La **búsqueda web** debe estar habilitada en la organización del usuario en la consola de Anthropic. Si no lo está, la app lo avisa. Aun sin ella, las bolsas de empleo remoto y la adaptación de CV funcionan igual.
+- Costo aproximado:
+  - buscar ofertas: de 2 a 5 centavos de dólar por área con Claude Haiku;
+  - analizar y adaptar un CV: de 10 a 20 centavos con Claude Sonnet.
 
-1. Instala Python 3.11 o superior.
-2. Ejecuta `instalar.bat`. Crea el entorno virtual e instala las dependencias.
-3. Ejecuta `ejecutar_gui.bat`. Se abre en `http://localhost:8501`.
-4. La primera vez, crea tu cuenta de **administrador** (usuario y contraseña).
-5. En **⚙️ Configuración**:
-   - Pega tu API key de Anthropic.
-   - Sube tu CV base (PDF o DOCX).
-   - Opcional: claves de Tavily y Gemini para búsquedas gratis, y Ollama para evaluar ofertas gratis en tu PC.
+## Privacidad y seguridad
 
-La carpeta `datos/` (usuarios, claves, historial, respuestas, configuración de cada usuario) se crea localmente y **está excluida del repositorio**.
+- Perfiles, CV, respuestas y API key se guardan en el `localStorage` del navegador del usuario.
+- El CV solo se envía a `api.anthropic.com`. La página tiene una política de seguridad (CSP) que no le permite conectarse a otros sitios, salvo las tres bolsas de empleo.
+- En computadoras compartidas conviene desmarcar «Recordar la clave». Así la clave se borra al cerrar el navegador.
+- Para llevar un perfil a otra computadora, se usa **Mi perfil → Exportar respaldo** y luego **Importar respaldo** en la otra computadora.
 
-## Privacidad
+## Probarlo en tu computadora
 
-Todo corre en tu PC o servidor. Cada usuario solo ve sus propios datos (`datos/usuarios/<usuario>/`). Las claves, los CVs, las respuestas y el historial nunca se suben a este repositorio (ver `.gitignore`). Las llamadas a los modelos de IA envían solo el texto necesario para cada tarea.
+Necesita un servidor local, porque los módulos de JavaScript no funcionan abriendo el archivo con doble clic:
 
-## Licencia
+```
+python -m http.server 8000
+```
 
-MIT
+Luego abre `http://localhost:8000`.
+
+## Estructura
+
+```
+index.html          página principal
+css/app.css         estilos de la app
+css/cv.css          estilos del CV (pantalla e impresión)
+js/app.js           interfaz: perfiles, asistente, búsqueda, adaptación, historial
+js/catalogo.js      campos profesionales y áreas de trabajo (aquí se agregan más)
+js/prompts.js       instrucciones para la IA (regla de no inventar)
+js/ia.js            llamadas a la API de Claude y cálculo de costos
+js/fuentes.js       bolsas de empleo remoto y filtro por ubicación
+js/documentos.js    lectura de PDF/Word y generación del CV en Word
+js/almacen.js       perfiles en el navegador, respaldo e importación
+vendor/             pdf.js (Apache-2.0), mammoth (BSD-2), docx (MIT)
+```
+
+Para agregar campos o áreas, edita `js/catalogo.js`. Cada área tiene:
+- un nombre;
+- una consulta de búsqueda;
+- palabras del título que se usan para filtrar las ofertas;
+- `remoto`, que indica si esa área suele tener puestos 100 % remotos.
