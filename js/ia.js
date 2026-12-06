@@ -51,7 +51,19 @@ function errorClaude(estado, cuerpo) {
   if (estado === 400 && /web.?search|web.?fetch/i.test(t)) return new ErrorIA("La búsqueda web no está habilitada en tu cuenta de Anthropic. Actívala en console.anthropic.com o usa Gemini para buscar.", "busqueda");
   if (estado === 429) return new ErrorIA("Límite de uso de Anthropic alcanzado. Espera un minuto y vuelve a intentar.", "limite");
   if (estado >= 500) return new ErrorIA("La API de Anthropic no responde en este momento. Intenta de nuevo en unos minutos.", "servidor");
-  return new ErrorIA(`Error de Anthropic (${estado}): ${t || "desconocido"}`, "otro");
+  const e = new ErrorIA(`Error de Anthropic (${estado}): ${t || "desconocido"}`, "otro");
+  e.detalle = t;
+  return e;
+}
+
+// Cómo apagar el "pensamiento" de cada modelo. Algunos modelos no aceptan {type: "disabled"} y piden otro valor
+// en el mensaje de error; se aprende de ese mensaje y se recuerda para las siguientes llamadas.
+const MODO_THINKING = {};
+function thinkingSugerido(detalle) {
+  const m = /"thinking"\s*:\s*(\{[^{}]*\})/.exec(detalle || "");
+  if (m) { try { return JSON.parse(m[1]); } catch { /* sigue */ } }
+  if (/between_tools/.test(detalle || "")) return { type: "between_tools" };
+  return null;
 }
 
 function errorGemini(estado, cuerpo) {
@@ -114,13 +126,14 @@ async function llamarClaude({ perfil, modelo, sistema, contexto, mensaje, maxTok
   const uso = { input_tokens: 0, output_tokens: 0, busquedas: 0, cache_escritura: 0, cache_lectura: 0 };
 
   for (let vuelta = 0; vuelta < 4; vuelta++) {
-    const cuerpo = { model: modelo, max_tokens: maxTokens, messages: mensajes, thinking: { type: "disabled" } };
+    const cuerpo = { model: modelo, max_tokens: maxTokens, messages: mensajes };
+    if (MODO_THINKING[modelo] !== null) cuerpo.thinking = MODO_THINKING[modelo] || { type: "disabled" };
     // El contexto (el CV) va primero y marcado para caché: el análisis y la redacción de la misma
     // oferta lo reutilizan y esa parte se cobra a una fracción del precio.
     if (contexto) cuerpo.system = [{ type: "text", text: contexto, cache_control: { type: "ephemeral" } }, ...(sistema ? [{ type: "text", text: sistema }] : [])];
     else if (sistema) cuerpo.system = sistema;
     if (tools.length) cuerpo.tools = tools;
-    const datos = await pedir(URL_CLAUDE, {
+    const enviar = () => pedir(URL_CLAUDE, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -130,6 +143,17 @@ async function llamarClaude({ perfil, modelo, sistema, contexto, mensaje, maxTok
       },
       body: JSON.stringify(cuerpo),
     }, errorClaude, senal);
+    let datos;
+    try {
+      datos = await enviar();
+    } catch (e) {
+      // El modelo no acepta esa forma de apagar el pensamiento: se usa la que indica la API, o se omite.
+      if (e.tipo !== "otro" || !/thinking/i.test(e.detalle || "") || !("thinking" in cuerpo)) throw e;
+      const sugerido = thinkingSugerido(e.detalle);
+      MODO_THINKING[modelo] = sugerido;   // null = no enviar el campo
+      if (sugerido) cuerpo.thinking = sugerido; else delete cuerpo.thinking;
+      datos = await enviar();
+    }
     const u = datos.usage || {};
     uso.input_tokens += u.input_tokens || 0;
     uso.cache_escritura += u.cache_creation_input_tokens || 0;
