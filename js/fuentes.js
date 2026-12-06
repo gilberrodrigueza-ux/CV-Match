@@ -4,9 +4,7 @@
 export const BOLSAS = [
   { id: "getonboard", nombre: "Get on Board", ayuda: "tech LATAM", tambienPresencial: true },
   { id: "remotive", nombre: "Remotive", ayuda: "remoto" },
-  { id: "himalayas", nombre: "Himalayas", ayuda: "remoto" },
   { id: "remoteok", nombre: "Remote OK", ayuda: "remoto" },
-  { id: "workingnomads", nombre: "Working Nomads", ayuda: "remoto" },
   { id: "jobicy", nombre: "Jobicy", ayuda: "remoto" },
   { id: "arbeitnow", nombre: "Arbeitnow", ayuda: "remoto, sobre todo Europa" },
 ];
@@ -133,23 +131,6 @@ async function getonboard(area) {
   });
 }
 
-async function himalayas(area) {
-  const q = encodeURIComponent(palabraBusqueda(area));
-  let d;
-  try { d = await traerJSON(`https://himalayas.app/jobs/api/search?q=${q}&sort=recent`); }
-  catch { d = await traerJSON("https://himalayas.app/jobs/api?limit=100"); }
-  return (d.jobs || d.data || []).map(j => {
-    const lugares = (j.locationRestrictions || []).map(x => typeof x === "string" ? x : (x.name || x.alpha2 || "")).filter(Boolean);
-    return {
-      titulo: j.title, empresa: j.companyName, ubicacion: lugares.length ? lugares.join(", ") : "Worldwide", modalidad: "remoto",
-      restriccion_remoto: lugares.join(", "), url: j.applicationLink || j.guid || "", fuente: "Himalayas",
-      fecha: j.pubDate ? new Date((j.pubDate > 1e12 ? j.pubDate : j.pubDate * 1000)).toISOString().slice(0, 10) : "",
-      salario: j.minSalary ? `${j.minSalary}-${j.maxSalary || ""} ${j.currency || ""}` : "",
-      descripcion: textoPlano(j.description || j.excerpt).slice(0, 7000),
-    };
-  });
-}
-
 // Remote OK pide mencionarlo como fuente y enlazar a su oferta: se hace en la tarjeta de la oferta.
 async function remoteok(area) {
   const tag = palabraBusqueda(area).toLowerCase().split(" ").pop();
@@ -162,20 +143,8 @@ async function remoteok(area) {
   }));
 }
 
-let cacheNomads = null;
-async function workingnomads() {
-  if (!cacheNomads) {
-    const d = await traerJSON("https://www.workingnomads.com/api/exposed_jobs/");
-    cacheNomads = (Array.isArray(d) ? d : []).map(j => ({
-      titulo: j.title, empresa: j.company_name, ubicacion: j.location || "Remote", modalidad: "remoto",
-      restriccion_remoto: j.location || "", url: j.url, fuente: "Working Nomads",
-      fecha: (j.pub_date || "").slice(0, 10), salario: "", descripcion: textoPlano(j.description).slice(0, 7000),
-    }));
-  }
-  return cacheNomads;
-}
-
-const FUNCIONES = { remotive, jobicy, arbeitnow: () => arbeitnow(), getonboard, himalayas, remoteok, workingnomads: () => workingnomads() };
+// Himalayas y Working Nomads no permiten que una página web lea sus datos (CORS): solo llegan por la búsqueda con IA.
+const FUNCIONES = { remotive, jobicy, arbeitnow: () => arbeitnow(), getonboard, remoteok };
 
 // ---------------------------------------------------------------- portales de empresas (ATS)
 // Muchas empresas publican sus vacantes en un sistema (ATS) con listado público por empresa.
