@@ -3,7 +3,7 @@
 Busca empleos remotos e internacionales que encajan con tu perfil y adapta tu CV a cada oferta con IA, sin inventar datos.
 
 - **Sin servidor y sin cuentas.** Es una página estática: cada visitante crea uno o varios perfiles, que quedan guardados solo en su navegador.
-- **Cada usuario usa su propia API key de Anthropic.** El dueño del sitio no paga nada por el uso de la IA.
+- **Cada usuario usa su propia clave de IA:** Claude (Anthropic), Gemini (Google) o las dos combinadas. El dueño del sitio no paga nada por el uso de la IA.
 - **Fuentes de ofertas:**
   - búsqueda web con Claude (LinkedIn, Indeed, portales de empresas y bolsas locales);
   - bolsas de empleo remoto con API pública: Remotive, Jobicy y Arbeitnow.
@@ -39,16 +39,19 @@ Recomendación: verifica el dominio en tu cuenta de GitHub (**Settings → Pages
 
 ## Qué necesita cada usuario
 
-- Una API key de Anthropic, que se crea en [console.anthropic.com](https://console.anthropic.com/settings/keys), con saldo cargado en **Billing**.
-- La **búsqueda web** debe estar habilitada en la organización del usuario en la consola de Anthropic. Si no lo está, la app lo avisa. Aun sin ella, las bolsas de empleo remoto y la adaptación de CV funcionan igual.
-- Costo aproximado:
+Al menos una de estas dos claves:
+- **Claude:** una API key de Anthropic, que se crea en [console.anthropic.com](https://console.anthropic.com/settings/keys), con saldo cargado en **Billing**. Para buscar ofertas con Claude, la búsqueda web debe estar habilitada en la consola.
+- **Gemini:** una clave de Google, que se crea en [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Tiene una capa gratis con límites diarios. En esa capa, Google puede usar los datos enviados para mejorar sus productos, y la app lo advierte.
+
+Con las dos claves, en **Mi perfil → Dónde buscar → Modelos de IA** se puede elegir un modelo para buscar y clasificar ofertas y otro para analizar y escribir el CV. Por ejemplo: Gemini Flash para buscar y Claude Sonnet para el CV.
+- Costo aproximado con Claude:
   - buscar ofertas: de 2 a 5 centavos de dólar por área con Claude Haiku;
   - analizar y adaptar un CV: de 10 a 20 centavos con Claude Sonnet.
 
 ## Privacidad y seguridad
 
 - Perfiles, CV, respuestas y API key se guardan en el `localStorage` del navegador del usuario.
-- El CV solo se envía a `api.anthropic.com`. La página tiene una política de seguridad (CSP) que no le permite conectarse a otros sitios, salvo las tres bolsas de empleo.
+- El CV solo se envía a la IA elegida: `api.anthropic.com` o `generativelanguage.googleapis.com`. La página tiene una política de seguridad (CSP) que no le permite conectarse a otros sitios, salvo las tres bolsas de empleo.
 - En computadoras compartidas conviene desmarcar «Recordar la clave». Así la clave se borra al cerrar el navegador.
 - Para llevar un perfil a otra computadora, se usa **Mi perfil → Exportar respaldo** y luego **Importar respaldo** en la otra computadora.
 
@@ -71,7 +74,7 @@ css/cv.css          estilos del CV (pantalla e impresión)
 js/app.js           interfaz: perfiles, asistente, búsqueda, adaptación, historial
 js/catalogo.js      campos profesionales y áreas de trabajo (aquí se agregan más)
 js/prompts.js       instrucciones para la IA (regla de no inventar)
-js/ia.js            llamadas a la API de Claude y cálculo de costos
+js/ia.js            llamadas a Claude y Gemini, y cálculo de costos
 js/fuentes.js       bolsas de empleo remoto y filtro por ubicación
 js/documentos.js    lectura de PDF/Word y generación del CV en Word
 js/almacen.js       perfiles en el navegador, respaldo e importación
