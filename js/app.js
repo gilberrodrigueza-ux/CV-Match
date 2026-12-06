@@ -469,6 +469,13 @@ async function buscar() {
   if (!areas.length) return aviso("Elige al menos un área.", "error");
   if (!usarWeb && !bolsas.length) return aviso("Elige al menos una fuente.", "error");
 
+  // Perfiles importados (por ejemplo de la app de escritorio) pueden no tener el resumen del CV: se genera una vez.
+  if (!perfil.resumenCV && perfil.cvTexto) {
+    const tmp = document.createElement("p");
+    aviso("Preparando un resumen de tu CV para la búsqueda…", "info");
+    await leerCVconIA(perfil, tmp);
+    guardar();
+  }
   ocupado = true; cancelador = new AbortController();
   const senal = cancelador.signal;
   $("#buscar").disabled = true; $("#cancelar").hidden = false;
@@ -797,6 +804,14 @@ async function generar(s) {
 
 function pintarResultado(h) {
   const c = $("#a-resultado");
+  if (!h.cv) {
+    // Postulación importada de la app de escritorio: el CV quedó como archivo en esa computadora.
+    c.innerHTML = `<div class="tarjeta"><h2>${esc(h.titulo)} · ${esc(h.empresa)}</h2>
+      <p>${esc(h.ubicacion || "")}${h.puntaje != null ? ` · match ${Math.round(h.puntaje)}%` : ""} · estado: ${esc(h.estado)}</p>
+      <p class="nota">Esta postulación viene de la app de escritorio. Su CV está guardado como archivo en tu computadora${h.archivo ? `: <code>${esc(h.archivo)}</code>` : "."}</p>
+      ${urlSegura(h.url) ? `<a class="boton secundario" href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">Ir a la oferta</a>` : ""}</div>`;
+    return;
+  }
   c.innerHTML = `<div class="tarjeta">
     <h2>Tu CV para ${esc(h.titulo)} · ${esc(h.empresa)}</h2>
     <div class="acciones">
