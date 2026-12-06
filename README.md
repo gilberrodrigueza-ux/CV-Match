@@ -5,8 +5,9 @@ Busca empleos remotos e internacionales que encajan con tu perfil y adapta tu CV
 - **Sin servidor y sin cuentas.** Es una página estática: cada visitante crea uno o varios perfiles, que quedan guardados solo en su navegador.
 - **Cada usuario usa su propia clave de IA:** Claude (Anthropic), Gemini (Google) o las dos combinadas. El dueño del sitio no paga nada por el uso de la IA.
 - **Fuentes de ofertas:**
-  - búsqueda web con Claude (LinkedIn, Indeed, portales de empresas y bolsas locales);
-  - bolsas de empleo remoto con API pública: Remotive, Jobicy y Arbeitnow.
+  - búsqueda web con IA (LinkedIn, Indeed, portales de empresas y bolsas locales);
+  - bolsas con API pública: Get on Board (tech LATAM), Remotive, Himalayas, Remote OK, Working Nomads, Jobicy y Arbeitnow;
+  - portales de empleo de las empresas que sigue cada usuario (Greenhouse, Lever, Ashby, SmartRecruiters y Workable), revisados directo y gratis.
 - **Por cada oferta:** puntaje de match, preguntas sobre lo que el CV no dice, CV adaptado en Word o PDF y carta de presentación.
 
 ## Publicarlo en GitHub Pages (gratis)

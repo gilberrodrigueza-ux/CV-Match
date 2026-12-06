@@ -2,7 +2,7 @@ import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.j
 import * as A from "./almacen.js";
 import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js";
 import * as P from "./prompts.js";
-import { BOLSAS, buscarEnBolsas, claveOferta, claveEmpresaPuesto, tituloExcluido } from "./fuentes.js";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido } from "./fuentes.js";
 import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js";
 
 // ---------------------------------------------------------------- utilidades
@@ -373,6 +373,16 @@ function pasoDonde(c, b) {
       ${campoTexto("excluir", "Excluir títulos que digan", b.excluir, { ph: "Ej. intern, junior, sales", ayuda: "Palabras separadas por coma." })}
       ${campoTexto("salario", "Salario mínimo deseado (opcional)", b.salarioMinimo, { ph: "Ej. USD 3000 al mes" })}
     </div>
+    <h3>Empresas que quieres seguir</h3>
+    <p class="nota">Pega el enlace de la página de empleos de cada empresa. CV Match revisa ahí directo, gratis, en cada búsqueda.
+      Funciona con portales de ${ATS_SOPORTADOS}. Para encontrarlo, abre "Careers" o "Trabaja con nosotros" en el sitio de la empresa y copia el enlace de la lista de vacantes.</p>
+    <ul class="empresas" id="lista-empresas"></ul>
+    <div class="en-linea empresa-nueva">
+      <input id="emp-nombre" placeholder="Empresa (ej. ServiceNow)">
+      <input id="emp-url" placeholder="https://careers.smartrecruiters.com/ServiceNow">
+      <button class="secundario" id="emp-agregar">Agregar</button>
+    </div>
+    <p class="nota" id="emp-estado"></p>
     <details class="avanzado" ${b.apiKey && b.geminiKey ? "open" : ""}><summary>Modelos de IA</summary>
       <p class="nota">Puedes combinar: por ejemplo Gemini para buscar y clasificar ofertas (más barato o gratis) y Claude para analizar y escribir tu CV.</p>
       <div class="rejilla">
@@ -383,6 +393,24 @@ function pasoDonde(c, b) {
     b.modalidades = $$(".modalidad:checked").map(y => y.value);
     x.closest(".opcion").classList.toggle("elegida", x.checked);
   });
+  const pintarEmpresas = () => {
+    $("#lista-empresas").innerHTML = (b.empresas || []).map((e, i) => {
+      const p = reconocerPortal(e.url);
+      return `<li><strong>${esc(e.nombre)}</strong> <small>${p ? esc(p.tipo) : "portal no soportado"}</small> <button class="mini" data-i="${i}" title="Quitar">✕</button></li>`;
+    }).join("") || `<li class="nota">Todavía no sigues ninguna empresa.</li>`;
+    $$("#lista-empresas .mini").forEach(x => x.onclick = () => { b.empresas.splice(+x.dataset.i, 1); pintarEmpresas(); });
+  };
+  pintarEmpresas();
+  $("#emp-agregar").onclick = () => {
+    const nombre = $("#emp-nombre").value.trim(), url = $("#emp-url").value.trim(), est = $("#emp-estado");
+    if (!nombre || !url) { est.textContent = "Escribe el nombre de la empresa y el enlace."; est.className = "nota error"; return; }
+    if (!reconocerPortal(url)) {
+      est.textContent = `Ese enlace no es de un portal compatible (${ATS_SOPORTADOS}). Las vacantes de esa empresa igual pueden aparecer con la búsqueda web con IA.`;
+      est.className = "nota error"; return;
+    }
+    b.empresas = [...(b.empresas || []), { nombre, url }];
+    $("#emp-nombre").value = ""; $("#emp-url").value = ""; est.textContent = ""; pintarEmpresas();
+  };
   $("#region").onchange = e => { b.region = e.target.value; };
   $("#destinos").oninput = e => { b.paisesDestino = e.target.value.split(",").map(s => s.trim()).filter(Boolean); };
   $("#idioma-of").onchange = e => { b.idiomaOfertas = e.target.value; };
@@ -445,7 +473,11 @@ function vistaBuscar() {
       <h3>Fuentes</h3>
       <div class="chips">
         <label class="chip elegida"><input type="checkbox" id="b-web" checked>Búsqueda web con IA <small>(LinkedIn, Indeed, portales de empresas…)</small></label>
-        ${BOLSAS.map(x => `<label class="chip ${remoto ? "elegida" : ""}"><input type="checkbox" class="b-bolsa" value="${x.id}" ${remoto ? "checked" : ""}>${x.nombre} <small>(remoto)</small></label>`).join("")}
+        ${(perfil.empresas || []).length ? `<label class="chip elegida"><input type="checkbox" id="b-empresas" checked>Empresas que sigues <small>(${perfil.empresas.length})</small></label>` : ""}
+        ${BOLSAS.map(x => {
+          const marcar = x.id === "arbeitnow" ? remoto && perfil.region === "Europa" : x.id === "getonboard" ? (remoto && perfil.region === "LATAM") || (perfil.modalidades || []).includes("mi_pais") : remoto;
+          return `<label class="chip ${marcar ? "elegida" : ""}"><input type="checkbox" class="b-bolsa" value="${x.id}" ${marcar ? "checked" : ""}>${x.nombre} <small>(${x.ayuda})</small></label>`;
+        }).join("")}
       </div>
       <label class="check"><input type="checkbox" id="b-forzar"> Buscar en la web también las áreas buscadas hace menos de ${perfil.horasEntreBusquedas || 6} horas <small>(si no, se omiten para no pagar dos veces por lo mismo)</small></label>
       <p class="nota">Búsqueda web con ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])}. ${proveedorDe(perfil.modeloBusqueda) === "gemini"
@@ -471,8 +503,9 @@ async function buscar() {
   const areas = areasDe(perfil).filter(a => nombres.includes(a.nombre));
   const usarWeb = $("#b-web").checked;
   const bolsas = $$(".b-bolsa:checked").map(x => x.value);
+  const usarEmpresas = !!($("#b-empresas") && $("#b-empresas").checked);
   if (!areas.length) return aviso("Elige al menos un área.", "error");
-  if (!usarWeb && !bolsas.length) return aviso("Elige al menos una fuente.", "error");
+  if (!usarWeb && !bolsas.length && !usarEmpresas) return aviso("Elige al menos una fuente.", "error");
 
   // Perfiles importados (por ejemplo de la app de escritorio) pueden no tener el resumen del CV: se genera una vez.
   if (!perfil.resumenCV && perfil.cvTexto) {
@@ -510,11 +543,13 @@ async function buscar() {
   try {
     for (const area of areas) {
       if (senal.aborted) break;
-      if (bolsas.length && area.remoto !== false) {
-        const li = paso(`${area.nombre}: bolsas de empleo remoto…`);
-        const { ofertas, errores } = await buscarEnBolsas(bolsas, area, perfil);
+      // Áreas casi siempre presenciales: solo bolsas que también publican puestos presenciales.
+      const bolsasArea = area.remoto === false ? bolsas.filter(id => (BOLSAS.find(x => x.id === id) || {}).tambienPresencial) : bolsas;
+      if (bolsasArea.length) {
+        const li = paso(`${area.nombre}: bolsas de empleo…`);
+        const { ofertas, errores } = await buscarEnBolsas(bolsasArea, area, perfil);
         const antes = nuevas.length; agregar(ofertas, area);
-        li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en bolsas remotas` + (errores.length ? ` (sin respuesta: ${errores.map(e => e.split(":")[0]).join(", ")})` : "");
+        li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en bolsas de empleo` + (errores.length ? ` (sin respuesta: ${errores.map(e => e.split(":")[0]).join(", ")})` : "");
       }
       const ultima = perfil.ultimaBusquedaArea[area.nombre];
       const hace = ultima ? (Date.now() - Date.parse(ultima)) / 36e5 : Infinity;
@@ -540,6 +575,13 @@ async function buscar() {
       }
     }
 
+    if (usarEmpresas && !senal.aborted) {
+      const li = paso(`Revisando los portales de ${perfil.empresas.length} empresas que sigues…`);
+      const { ofertas, errores } = await buscarEnEmpresas(perfil.empresas, areas, perfil);
+      const antes = nuevas.length;
+      for (const o of ofertas) agregar([o], { nombre: o.area });
+      li.textContent = `Empresas que sigues: ${nuevas.length - antes} ofertas nuevas de tus áreas` + (errores.length ? ` (sin respuesta: ${errores.map(e => e.split(":")[0]).join(", ")})` : "");
+    }
     if (repetidas || excluidas) paso(`Se omitieron ${repetidas} ofertas repetidas o ya vistas y ${excluidas} con títulos excluidos (sin costo).`);
     if (nuevas.length) {
       const li = paso(`Evaluando ${nuevas.length} ofertas contra tu CV…`);

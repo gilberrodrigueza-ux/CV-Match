@@ -90,6 +90,7 @@ export function perfilVacio() {
     idiomaOfertas: "ambos", excluir: "", salarioMinimo: "",
     modeloBusqueda: "claude-haiku-5-5", modeloRedaccion: "claude-sonnet-5-5",
     horasEntreBusquedas: 6,
+    empresas: [],     // empresas que sigue: {nombre, url} del portal de empleo (Greenhouse, Lever, etc.)
     ultimaBusquedaArea: {}, // nombre de área -> fecha ISO de la última búsqueda web
     hechos: [],       // {requisito, respuesta, tiene: si|parcial|no, fecha}
     ofertas: [],      // ofertas encontradas (las más recientes primero)

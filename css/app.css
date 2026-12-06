@@ -206,3 +206,6 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .bloque-clave { border: 1px solid var(--linea); border-radius: 8px; padding: 4px 16px 14px; margin-bottom: 12px; }
 .bloque-clave h3 { margin-top: 12px; }
 .aviso-privacidad { background: #FBF0DC; color: #5E3D00; padding: 10px 14px; border-radius: 8px; font-size: .92rem; }
+.empresas { list-style: none; padding: 0; margin: 6px 0; }
+.empresas li { padding: 4px 0; }
+.empresa-nueva input:first-child { max-width: 220px; }
