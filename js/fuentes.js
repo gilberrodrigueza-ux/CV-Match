@@ -20,7 +20,7 @@ const PAISES_EN = {
 };
 
 const REGION_TERMINOS = {
-  "LATAM": ["latam", "latin america", "latinoamérica", "latinoamerica", "south america", "central america", "americas"],
+  "LATAM": ["latam", "lat am", "latin america", "latinoamérica", "latinoamerica", "south america", "central america", "americas", "western hemisphere", "nearshore", "costa rica"],
   "Norteamérica": ["north america", "americas", "usa", "united states", "canada"],
   "Europa": ["europe", "emea", "eu ", "european"],
   "Asia-Pacífico": ["apac", "asia", "pacific"],

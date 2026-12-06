@@ -69,7 +69,21 @@ export const SISTEMA_BUSCADOR = `Eres un investigador del mercado laboral intern
 ofertas de empleo REALES y VIGENTES. Nunca inventas ofertas, empresas ni enlaces: cada oferta que devuelves debe
 venir de un resultado de búsqueda que hayas visto, con su enlace directo. Respondes SOLO con JSON válido.`;
 
-export function promptBuscar(p, area, modalidadesTexto) {
+// Bolsas locales por país (para buscar "remoto desde <país>" y empleos en el país).
+const PORTALES_PAIS = {
+  "costa rica": "cr.computrabajo.com, elempleo.com/cr, empleos.net, tecoloco.co.cr, cr.linkedin.com, CINDE (cinde.org) y los portales de las empresas de zona franca",
+  "mexico": "mx.computrabajo.com, occ.com.mx, bumeran.com.mx, mx.linkedin.com", "méxico": "mx.computrabajo.com, occ.com.mx, bumeran.com.mx, mx.linkedin.com",
+  "colombia": "co.computrabajo.com, elempleo.com, magneto365.com, co.linkedin.com",
+  "argentina": "zonajobs.com.ar, bumeran.com.ar, ar.computrabajo.com", "chile": "laborum.cl, chiletrabajos.cl, cl.computrabajo.com",
+  "perú": "bumeran.com.pe, pe.computrabajo.com", "peru": "bumeran.com.pe, pe.computrabajo.com",
+  "panamá": "konzerta.com, pa.computrabajo.com", "panama": "konzerta.com, pa.computrabajo.com",
+};
+// Plataformas que contratan profesionales de Latinoamérica para empresas de EE. UU. y Europa, en remoto.
+const PLATAFORMAS_REMOTO_LATAM = "Get on Board, Torre, Revelo, BairesDev, Turing, Arc.dev, Howdy, Near, Terminal, Toptal y Remote.com";
+
+export function portalesDe(pais) { return PORTALES_PAIS[(pais || "").trim().toLowerCase()] || ""; }
+
+export function promptBuscar(p, area, modalidadesTexto, extra = "") {
   const idioma = p.idiomaOfertas === "es" ? "solo ofertas en español" : p.idiomaOfertas === "en" ? "solo ofertas en inglés" : "ofertas en español o inglés";
   return `Busca ofertas de empleo publicadas recientemente (últimas 4 semanas; hoy es ${hoy()}) para este candidato.
 
@@ -84,11 +98,13 @@ Idioma: ${idioma}.
 ${p.excluir ? "Excluye ofertas que mencionen en el título: " + p.excluir : ""}
 ${p.salarioMinimo ? "Salario mínimo deseado (si la oferta lo indica): " + p.salarioMinimo : ""}
 
-Cómo buscar (máximo 5 búsquedas):
+Cómo buscar (máximo 6 búsquedas):
 - Prioriza páginas de la oferta en sí: portales de empleo de las empresas y ATS (Greenhouse, Lever, Workable, Ashby,
   SmartRecruiters, Workday, BambooHR), LinkedIn Jobs, Indeed, Glassdoor, Computrabajo, Bumeran, Get on Board,
-  We Work Remotely, Remote OK, Working Nomads, Himalayas, Remote.co y bolsas locales del país.
+  We Work Remotely, Remote OK, Working Nomads, Himalayas, Remote.co${portalesDe(p.pais) ? ` y bolsas de ${p.pais}: ${portalesDe(p.pais)}` : " y bolsas locales del país"}.
 - Para remoto usa términos como "remote", "remoto", "work from anywhere", "${p.region || "LATAM"}" y el país del candidato.
+- Si busca remoto, haz AL MENOS UNA búsqueda que combine el puesto con "remote" y "${p.pais}" (ej. "${(area.consulta || area.nombre).split(/\s+OR\s+/i)[0]} remote ${p.pais}"),
+  y otra con "remote LATAM" o "Latin America". Incluye plataformas que contratan desde Latinoamérica: ${PLATAFORMAS_REMOTO_LATAM}.${extra ? "\n" + extra : ""}
 - Descarta páginas de listados genéricos sin una oferta concreta, ofertas cerradas o de más de 6 semanas.
 - Descarta lo que claramente NO sea elegible según las reglas de dónde puede trabajar.
 

@@ -1,10 +1,10 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612061329";
-import * as A from "./almacen.js?v=202612061329";
-import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612061329";
-import * as P from "./prompts.js?v=202612061329";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido } from "./fuentes.js?v=202612061329";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612061329";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612061329";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612061337";
+import * as A from "./almacen.js?v=202612061337";
+import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612061337";
+import * as P from "./prompts.js?v=202612061337";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612061337";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612061337";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612061337";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -663,16 +663,30 @@ async function buscar() {
       if (conocidas.has(clave) || (clave2 && conocidas.has(clave2))) { repetidas++; continue; }
       if (tituloExcluido(o.titulo, perfil)) { excluidas++; continue; }
       conocidas.add(clave); if (clave2) conocidas.add(clave2);
-      nuevas.push({ ...o, clave, area: area.nombre, id: A.nuevoId(), encontrada: new Date().toISOString() });
+      // En la búsqueda "remoto desde el país" se asigna el área real según el título, si coincide.
+      const nombreAreaOferta = area.soloWeb ? (areas.find(a => coincideTitulo(o.titulo, a)) || area).nombre : area.nombre;
+      nuevas.push({ ...o, clave, area: nombreAreaOferta, id: A.nuevoId(), encontrada: new Date().toISOString() });
     }
   };
   const modTexto = (perfil.modalidades || []).map(id => (MODALIDADES.find(m => m.id === id) || {}).nombre).join(", ");
 
+  // Búsqueda adicional (una por ronda): trabajos remotos que contratan desde el país del usuario, para todas sus áreas.
+  const quiereRemoto = (perfil.modalidades || []).some(m => m.startsWith("remoto"));
+  const recorrido = [...areas];
+  if (usarWeb && quiereRemoto && perfil.pais) {
+    recorrido.push({
+      nombre: `Remoto desde ${perfil.pais}`, soloWeb: true, remoto: true,
+      consulta: areas.map(a => (a.consulta || a.nombre).split(/\s+OR\s+/i)[0]).slice(0, 4).join(" OR "),
+      terminos: [...new Set(areas.flatMap(a => a.terminos || []))],
+      extra: `Esta búsqueda es SOLO de puestos 100 % remotos que contraten a personas que viven en ${perfil.pais} (o en toda ${perfil.region || "Latinoamérica"}), de cualquiera de las áreas indicadas. Prioriza empresas extranjeras que contratan en ${perfil.pais} como empleado, contratista o mediante un EOR (Deel, Remote.com, Oyster).`,
+    });
+  }
+
   try {
-    for (const area of areas) {
+    for (const area of recorrido) {
       if (senal.aborted) break;
       // Áreas casi siempre presenciales: solo bolsas que también publican puestos presenciales.
-      const bolsasArea = area.remoto === false ? bolsas.filter(id => (BOLSAS.find(x => x.id === id) || {}).tambienPresencial) : bolsas;
+      const bolsasArea = area.soloWeb ? [] : area.remoto === false ? bolsas.filter(id => (BOLSAS.find(x => x.id === id) || {}).tambienPresencial) : bolsas;
       if (bolsasArea.length) {
         const li = paso(`${area.nombre}: bolsas de empleo…`);
         const { ofertas, errores } = await buscarEnBolsas(bolsasArea, area, perfil);
@@ -730,7 +744,7 @@ async function buscar() {
           try {
             const r = await llamarJSON({
               perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BUSCADOR, maxTokens: 4000, senal,
-              mensaje: P.promptBuscar(perfil, area, modTexto), herramientas: ["busqueda"], alGastar: gastar,
+              mensaje: P.promptBuscar(perfil, area, modTexto, area.extra), herramientas: ["busqueda"], alGastar: gastar,
             });
             const lista = ((r.json && r.json.ofertas) || []).filter(o => urlSegura(o.url));
             const antes = nuevas.length; agregar(lista, area);

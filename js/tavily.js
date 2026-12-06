@@ -2,7 +2,7 @@
 // ofertas y luego la IA elegida (Claude o Gemini) solo lee esos resultados, lo que sale mucho más barato
 // que la búsqueda web integrada de la IA. Cada usuario usa su propia clave.
 
-import { ErrorIA } from "./ia.js?v=202612061329";
+import { ErrorIA } from "./ia.js?v=202612061337";
 
 const URL_TAVILY = "https://api.tavily.com/search";
 
@@ -48,9 +48,15 @@ export function consultasTavily(perfil, area) {
   const puestos = alternativas.join(" OR ");
   const m = new Set(perfil.modalidades || []);
   const consultas = [];
-  if (m.has("remoto_mundial") || m.has("remoto_region")) {
-    consultas.push(`${puestos} remote job opening ${m.has("remoto_region") ? (perfil.region || "LATAM") : "worldwide"} hiring`);
+  const remoto = m.has("remoto_mundial") || m.has("remoto_region");
+  const region = m.has("remoto_region") ? (perfil.region || "LATAM") : "worldwide";
+  if (area.soloWeb) {
+    // Búsqueda "remoto desde <país>": solo consultas de remoto que nombran el país.
+    if (perfil.pais) consultas.push(`remote ${puestos} job hiring in ${perfil.pais}`, `trabajo remoto ${puestos} desde ${perfil.pais}`);
+    return consultas;
   }
+  // Remoto contratando desde el país del candidato o su región (ej. "remote Costa Rica OR LATAM")
+  if (remoto) consultas.push(`${puestos} remote job opening ${perfil.pais ? perfil.pais + " OR " : ""}${region} hiring`);
   if (m.has("mi_pais") && perfil.pais) consultas.push(`${puestos} empleo vacante ${perfil.pais}`);
   if (m.has("otros_paises") && (perfil.paisesDestino || []).length) consultas.push(`${puestos} job opening ${perfil.paisesDestino.slice(0, 3).join(" OR ")}`);
   if (!consultas.length) consultas.push(`${puestos} remote job opening`);
