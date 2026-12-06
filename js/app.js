@@ -1,10 +1,10 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612061315";
-import * as A from "./almacen.js?v=202612061315";
-import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612061315";
-import * as P from "./prompts.js?v=202612061315";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido } from "./fuentes.js?v=202612061315";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612061315";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612061315";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612061321";
+import * as A from "./almacen.js?v=202612061321";
+import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612061321";
+import * as P from "./prompts.js?v=202612061321";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido } from "./fuentes.js?v=202612061321";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612061321";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612061321";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -73,8 +73,8 @@ function pintarCuenta() {
   const c = $("#cuenta");
   if (!perfil) { c.innerHTML = ""; return; }
   c.innerHTML = `<span class="gasto" title="Gasto estimado en la IA con este perfil (Claude y Gemini)">${dinero(perfil.gasto.usd)}</span>
-    <button class="boton-perfil" id="cambiar-perfil" title="Cambiar de perfil">${esc(perfil.alias || perfil.nombre || "Perfil")} ▾</button>`;
-  $("#cambiar-perfil").onclick = () => { A.cerrarPerfil(); ir("inicio"); };
+    <button class="boton-perfil" id="cambiar-perfil" title="${A.estaProtegido(perfil.id) ? "Cerrar sesión (se pedirá la contraseña para volver a entrar)" : "Cambiar de perfil"}">${A.estaProtegido(perfil.id) ? "🔒 " : ""}${esc(perfil.alias || perfil.nombre || "Perfil")} · Salir</button>`;
+  $("#cambiar-perfil").onclick = () => { A.bloquear(perfil.id); A.cerrarPerfil(); ir("inicio"); };
 }
 
 // ---------------------------------------------------------------- inicio
@@ -89,8 +89,23 @@ function vistaInicio() {
   <section class="tarjeta">
     <h2>${perfiles.length ? "Elige tu perfil" : "Empieza creando tu perfil"}</h2>
     ${perfiles.length ? `<ul class="lista-perfiles">${perfiles.map(p => `
-      <li><button class="perfil-item" data-id="${esc(p.id)}"><strong>${esc(p.alias)}</strong>
+      <li><button class="perfil-item" data-id="${esc(p.id)}"><strong>${A.estaProtegido(p.id) ? "🔒 " : ""}${esc(p.alias)}</strong>
         <span>${esc((CAMPOS[p.campo] || {}).nombre || "Sin campo elegido")}</span></button></li>`).join("")}</ul>` : ""}
+    <form id="login" class="login" hidden autocomplete="on">
+      <h3>Entrar</h3>
+      <label class="campo"><span>Usuario</span><input id="login-usuario" name="username" autocomplete="username" readonly></label>
+      <label class="campo"><span>Contraseña</span><input id="login-clave" name="password" type="password" autocomplete="current-password"></label>
+      <div class="acciones"><button class="primario" type="submit" id="login-entrar">Entrar</button>
+        <button class="secundario" type="button" id="login-cancelar">Cancelar</button>
+        <button class="mini" type="button" id="login-olvide">Olvidé mi contraseña</button></div>
+      <p class="nota" id="login-estado"></p>
+    </form>
+    <form id="imp-clave" class="login" hidden>
+      <h3>Este respaldo tiene contraseña</h3>
+      <label class="campo"><span>Contraseña del respaldo</span><input id="imp-pass" type="password" autocomplete="current-password"></label>
+      <div class="acciones"><button class="primario" type="submit">Importar</button><button class="secundario" type="button" id="imp-cancelar">Cancelar</button></div>
+      <p class="nota" id="imp-estado"></p>
+    </form>
     <div class="acciones">
       <button class="primario" id="nuevo">Crear perfil nuevo</button>
       <label class="boton secundario">Importar respaldo<input type="file" id="importar" accept=".json" hidden></label>
@@ -103,19 +118,61 @@ function vistaInicio() {
   </section>
   <section class="nota-privacidad">
     <h3>Privacidad</h3>
-    <p>No hay cuentas ni servidor: tus perfiles, tu CV y tus claves se guardan solo en este navegador. Si usas una computadora compartida, al crear el perfil elige no recordar la clave. Para usar tu perfil en otra computadora, expórtalo desde «Mi perfil» e impórtalo allá.</p>
+    <p>No hay cuentas ni servidor: tus perfiles, tu CV y tus claves se guardan solo en este navegador. Si usas una computadora compartida, protege tu perfil con usuario y contraseña: así tus datos y claves quedan cifrados. Para usar tu perfil en otra computadora, expórtalo desde «Mi perfil» e impórtalo allá.</p>
   </section>`;
-  $$(".perfil-item").forEach(b => b.onclick = () => { A.activarPerfil(b.dataset.id); ir("buscar"); });
+  let elegido = null;
+  const entrar = id => { A.activarPerfil(id); ir("buscar"); };
+  $$(".perfil-item").forEach(b => b.onclick = () => {
+    const id = b.dataset.id;
+    if (A.estaAbierto(id)) return entrar(id);
+    elegido = id;
+    $("#login").hidden = false;
+    $("#login-usuario").value = (perfiles.find(x => x.id === id) || {}).alias || "";
+    $("#login-estado").textContent = "";
+    $("#login-clave").value = "";
+    $("#login-clave").focus();
+  });
+  $("#login").onsubmit = async ev => {
+    ev.preventDefault();
+    const est = $("#login-estado");
+    est.textContent = "Verificando…"; est.className = "nota";
+    $("#login-entrar").disabled = true;
+    try { await A.desbloquear(elegido, $("#login-clave").value); entrar(elegido); }
+    catch (e) { est.textContent = e.message; est.className = "nota error"; $("#login-clave").select(); }
+    finally { $("#login-entrar").disabled = false; }
+  };
+  $("#login-cancelar").onclick = () => { $("#login").hidden = true; elegido = null; };
+  $("#login-olvide").onclick = () => {
+    $("#login-estado").innerHTML = `La contraseña no se guarda en ningún lado, así que no se puede recuperar. Si tienes un respaldo exportado, puedes
+      eliminar este perfil e importar el respaldo (que usa la contraseña con la que se exportó). <button class="peligro" type="button" id="login-borrar">Eliminar este perfil</button>`;
+    $("#login-borrar").onclick = () => {
+      if (!confirm(`¿Eliminar el perfil «${$("#login-usuario").value}» de este navegador? No se puede deshacer.`)) return;
+      A.borrarPerfil(elegido); vistaInicio();
+    };
+  };
   $("#nuevo").onclick = () => { A.cerrarPerfil(); ir("asistente"); };
+  const importar = async (texto, clave) => {
+    const p = await A.importarPerfil(texto, clave);
+    A.activarPerfil(p.id);
+    aviso("Perfil importado.");
+    ir(p.apiKey || p.geminiKey ? "buscar" : "perfil");
+  };
   $("#importar").onchange = async e => {
     const f = e.target.files[0];
     if (!f) return;
-    try {
-      const p = A.importarPerfil(await f.text());
-      A.activarPerfil(p.id);
-      aviso("Perfil importado.");
-      ir(p.apiKey || p.geminiKey ? "buscar" : "perfil");
-    } catch (err) { aviso(err.message, "error"); }
+    const texto = await f.text();
+    e.target.value = "";
+    if (A.respaldoCifrado(texto)) {
+      $("#imp-clave").hidden = false; $("#imp-pass").value = ""; $("#imp-pass").focus();
+      $("#imp-clave").onsubmit = async ev => {
+        ev.preventDefault();
+        try { await importar(texto, $("#imp-pass").value); }
+        catch (err) { $("#imp-estado").textContent = err.message; $("#imp-estado").className = "nota error"; }
+      };
+      $("#imp-cancelar").onclick = () => { $("#imp-clave").hidden = true; };
+      return;
+    }
+    try { await importar(texto); } catch (err) { aviso(err.message, "error"); }
   };
 }
 
@@ -161,15 +218,20 @@ function pintarAsistente(b, paso, editando) {
   if ($("#atras")) $("#atras").onclick = () => pintarAsistente(b, paso - 1, editando);
   if ($("#cancelar")) $("#cancelar").onclick = () => ir("inicio");
   if ($("#siguiente")) $("#siguiente").onclick = () => { if (validar()) pintarAsistente(b, paso + 1, editando); };
-  const finalizar = () => {
+  const finalizar = async () => {
     for (let i = 0; i < PASOS.length; i++) {
       const err = validarPaso(i, b);
       if (err) { aviso(err, "error"); pintarAsistente(b, i, editando); return; }
     }
     if (!b.alias) b.alias = (b.nombre || "Mi perfil").split(" ")[0];
     ajustarModelos(b);
+    const contrasena = b._contrasena;
+    delete b._contrasena; delete b._contrasena2;
     perfil = b;
-    if (!A.guardarPerfil(perfil)) return;
+    if (contrasena && !editando) {
+      aviso("Cifrando tu perfil…", "info");
+      await A.ponerContrasena(perfil, contrasena);
+    } else if (!A.guardarPerfil(perfil)) return;
     A.activarPerfil(perfil.id);
     aviso(editando ? "Perfil guardado." : "¡Listo! Ya puedes buscar ofertas.");
     if (editando) enrutar(); else ir("buscar");
@@ -187,6 +249,9 @@ function validarPaso(paso, b) {
   if (paso === 1 && (b.cvTexto || "").trim().length < 200) return "Sube tu CV o pega su texto (parece demasiado corto).";
   if (paso === 2 && !(b.nombre || "").trim()) return "Escribe tu nombre completo.";
   if (paso === 2 && !(b.pais || "").trim()) return "Indica el país donde vives: se usa para saber a qué ofertas puedes aplicar.";
+  if (paso === 2 && b._contrasena && b._contrasena.length < 8) return "La contraseña debe tener al menos 8 caracteres.";
+  if (paso === 2 && (b._contrasena || "") !== (b._contrasena2 || "")) return "Las contraseñas no coinciden.";
+  if (paso === 2 && b.alias && A.listarPerfiles().some(x => x.id !== b.id && (x.alias || "").toLowerCase() === b.alias.trim().toLowerCase())) return "Ya existe un perfil con ese usuario en este navegador. Elige otro.";
   if (paso === 3 && !(b.areas.length || b.areasPropias.length)) return "Elige al menos un área de trabajo.";
   if (paso === 4 && !(b.modalidades || []).length) return "Elige al menos una modalidad.";
   return "";
@@ -331,7 +396,7 @@ function pasoDatos(c, b) {
     <h2>Tus datos</h2>
     <p>Se usan en el encabezado de tus CV y para saber a qué ofertas puedes aplicar.</p>
     <div class="rejilla">
-      ${campoTexto("d-alias", "Nombre del perfil", b.alias, { ph: "Ej. Ana — Ingeniería", ayuda: "Para distinguirlo si en este navegador hay varios perfiles." })}
+      ${campoTexto("d-alias", "Usuario", b.alias, { ph: "Ej. ana.mora", ayuda: "Con este nombre eliges tu perfil al entrar.", auto: "username" })}
       ${campoTexto("d-nombre", "Nombre completo", b.nombre)}
       ${campoTexto("d-email", "Correo", b.email, { tipo: "email" })}
       ${campoTexto("d-telefono", "Teléfono", b.telefono, { tipo: "tel" })}
@@ -343,10 +408,21 @@ function pasoDatos(c, b) {
         ${["", "junior", "semi-senior", "senior", "lead", "gerencia", "dirección"].map(s => `<option ${b.seniority === s ? "selected" : ""} value="${s}">${s || "—"}</option>`).join("")}
       </select></label>
     </div>
-    <datalist id="paises">${PAISES.map(p => `<option value="${p}">`).join("")}</datalist>`;
+    <datalist id="paises">${PAISES.map(p => `<option value="${p}">`).join("")}</datalist>
+    ${perfil ? "" : `<h3>Contraseña <small>(recomendada)</small></h3>
+    <p class="nota">Con contraseña, tu CV, tus datos y tus claves de IA quedan cifrados en este navegador y nadie más que use esta computadora puede verlos.
+      No se puede recuperar si la olvidas: guarda un respaldo desde «Mi perfil».</p>
+    <div class="rejilla">
+      ${campoTexto("d-pass", "Contraseña", b._contrasena || "", { tipo: "password", auto: "new-password", ayuda: "Mínimo 8 caracteres." })}
+      ${campoTexto("d-pass2", "Repite la contraseña", b._contrasena2 || "", { tipo: "password", auto: "new-password" })}
+    </div>`}`;
   const mapa = { "d-alias": "alias", "d-nombre": "nombre", "d-email": "email", "d-telefono": "telefono", "d-linkedin": "linkedin", "d-ciudad": "ciudad", "d-pais": "pais", "d-idiomas": "idiomas", "d-seniority": "seniority" };
   for (const [id, k] of Object.entries(mapa)) $("#" + id).oninput = e => { b[k] = e.target.value.trim(); };
   $("#d-seniority").onchange = e => { b.seniority = e.target.value; };
+  if ($("#d-pass")) {
+    $("#d-pass").oninput = e => { b._contrasena = e.target.value; };
+    $("#d-pass2").oninput = e => { b._contrasena2 = e.target.value; };
+  }
 }
 
 function pasoAreas(c, b) {
@@ -454,13 +530,44 @@ function seccionCuenta() {
       <button class="peligro" id="borrar">Eliminar este perfil</button>
     </div>
     <div id="hechos-lista"></div>
+  </section>
+  <section class="tarjeta">
+    <h2>Usuario y contraseña</h2>
+    ${A.estaProtegido(perfil.id)
+      ? `<p>🔒 Tu perfil está protegido: tus datos y claves de IA están cifrados en este navegador. Al salir se pide la contraseña para volver a entrar. Los respaldos que exportes también quedan cifrados con esta contraseña.</p>`
+      : `<p>Tu perfil no tiene contraseña: cualquiera que use este navegador puede abrirlo. Ponle una para cifrar tus datos y tus claves de IA.</p>`}
+    <div class="rejilla">
+      ${campoTexto("s-pass", A.estaProtegido(perfil.id) ? "Nueva contraseña" : "Contraseña", "", { tipo: "password", auto: "new-password", ayuda: "Mínimo 8 caracteres." })}
+      ${campoTexto("s-pass2", "Repite la contraseña", "", { tipo: "password", auto: "new-password" })}
+    </div>
+    <div class="acciones">
+      <button class="primario" id="s-poner">${A.estaProtegido(perfil.id) ? "Cambiar contraseña" : "Proteger con contraseña"}</button>
+      ${A.estaProtegido(perfil.id) ? `<button class="secundario" id="s-quitar">Quitar la contraseña</button>` : ""}
+    </div>
+    <p class="nota" id="s-estado"></p>
   </section>`;
 }
 
 function conectarCuenta() {
-  $("#exportar").onclick = () => {
-    const conClave = perfil.apiKey && confirm("¿Incluir tu API key en el respaldo?\n\nAceptar: la incluye (guarda el archivo en un lugar seguro).\nCancelar: sin la clave (tendrás que pegarla al importar).");
-    descargar(A.exportarPerfil(perfil, conClave), `CVMatch_${nombreSeguro(perfil.alias || perfil.nombre)}_${new Date().toISOString().slice(0, 10)}.json`);
+  $("#exportar").onclick = async () => {
+    const hayClaves = perfil.apiKey || perfil.geminiKey || perfil.tavilyKey;
+    const conClave = hayClaves && confirm(A.estaProtegido(perfil.id)
+      ? "¿Incluir tus claves de IA en el respaldo? Quedará cifrado con tu contraseña."
+      : "¿Incluir tus claves de IA en el respaldo?\n\nAceptar: las incluye (el archivo NO está cifrado: guárdalo en un lugar seguro).\nCancelar: sin las claves (tendrás que pegarlas al importar).");
+    descargar(await A.exportarPerfil(perfil, conClave), `CVMatch_${nombreSeguro(perfil.alias || perfil.nombre)}_${new Date().toISOString().slice(0, 10)}.json`);
+  };
+  $("#s-poner").onclick = async () => {
+    const p1 = $("#s-pass").value, p2 = $("#s-pass2").value, est = $("#s-estado");
+    if (p1.length < 8) { est.textContent = "La contraseña debe tener al menos 8 caracteres."; est.className = "nota error"; return; }
+    if (p1 !== p2) { est.textContent = "Las contraseñas no coinciden."; est.className = "nota error"; return; }
+    est.textContent = "Cifrando…"; est.className = "nota";
+    await A.ponerContrasena(perfil, p1);
+    aviso("Contraseña guardada. Tu perfil quedó cifrado.");
+    enrutar();
+  };
+  if ($("#s-quitar")) $("#s-quitar").onclick = () => {
+    if (!confirm("¿Quitar la contraseña? Tus datos quedarán sin cifrar en este navegador.")) return;
+    A.quitarContrasena(perfil); aviso("Contraseña quitada."); enrutar();
   };
   $("#ver-hechos").onclick = () => {
     const l = $("#hechos-lista");

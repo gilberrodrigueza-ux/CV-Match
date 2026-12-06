@@ -61,7 +61,8 @@ Con las dos claves, en **Mi perfil → Dónde buscar → Modelos de IA** se pued
 
 - Perfiles, CV, respuestas y claves se guardan en el navegador del usuario: en IndexedDB, o en `localStorage` si el navegador no la permite.
 - El CV solo se envía a la IA elegida: `api.anthropic.com` o `generativelanguage.googleapis.com`. La página tiene una política de seguridad (CSP) que no le permite conectarse a otros sitios, salvo las tres bolsas de empleo.
-- En computadoras compartidas conviene desmarcar «Recordar la clave». Así la clave se borra al cerrar el navegador.
+- **Usuario y contraseña por perfil (recomendado):** el perfil completo, incluidas las claves de IA, se cifra en el navegador con AES-GCM de 256 bits y una llave derivada de la contraseña con PBKDF2-SHA256 (600 000 iteraciones). La contraseña no se guarda en ningún lado, así que si se olvida solo se recupera con un respaldo. Los respaldos de un perfil con contraseña también salen cifrados.
+- En computadoras compartidas sin contraseña conviene desmarcar «Recordar las claves». Así se borran al cerrar el navegador.
 - Para llevar un perfil a otra computadora, se usa **Mi perfil → Exportar respaldo** y luego **Importar respaldo** en la otra computadora.
 
 ## Probarlo en tu computadora
@@ -91,6 +92,8 @@ js/ia.js            llamadas a Claude y Gemini, y cálculo de costos
 js/fuentes.js       bolsas de empleo remoto y filtro por ubicación
 js/documentos.js    lectura de PDF/Word y generación del CV en Word
 js/almacen.js       perfiles en el navegador, respaldo e importación
+js/cifrado.js       cifrado de perfiles con contraseña (Web Crypto)
+js/tavily.js        búsqueda con Tavily
 vendor/             pdf.js (Apache-2.0), mammoth (BSD-2), docx (MIT)
 ```
 

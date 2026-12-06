@@ -9,7 +9,12 @@ const kPerfilLS = id => "cvm.perfil." + id;        // formato anterior (localSto
 const kClaveSesion = id => "cvm.key." + id;
 const BD = "cvmatch", ALMACEN = "perfiles";
 
-const memoria = new Map();   // id -> perfil guardado (copia en memoria para lectura inmediata)
+import * as C from "./cifrado.js?v=202612061321";
+
+const memoria = new Map();   // id -> registro tal como se guarda (perfil plano, o {cifrado, sal, iv, datos})
+const abiertos = new Map();  // id -> { perfil, llave } de perfiles con contraseña ya desbloqueados en esta sesión
+const colas = new Map();     // id -> promesa de la última escritura (para guardar en orden)
+const kLlave = id => "cvm.llave." + id;
 let bd = null;               // conexión a IndexedDB (null si el navegador no la permite)
 
 function leer(k, defecto) {
@@ -64,6 +69,14 @@ export async function iniciar() {
       if (viejo) localStorage.removeItem(kPerfilLS(id));
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    // Perfiles con contraseña desbloqueados antes en esta sesión del navegador
+    for (const [id, reg] of memoria) {
+      const k = sessionStorage.getItem(kLlave(id));
+      if (reg && reg.cifrado && k) {
+        try { const llave = await C.importarLlave(k); abiertos.set(id, { perfil: await C.descifrar(llave, reg), llave }); }
+        catch { sessionStorage.removeItem(kLlave(id)); }
+      }
+    }
   } catch (e) {
     // Sin IndexedDB (modo privado de algunos navegadores): se usa localStorage, con menos espacio.
     console.warn("IndexedDB no disponible, se usa localStorage:", e);
@@ -102,9 +115,78 @@ export function perfilVacio() {
 
 export function listarPerfiles() { return leer(K_INDICE, []); }
 
+export const estaProtegido = id => !!(memoria.get(id) && memoria.get(id).cifrado);
+export const estaAbierto = id => !estaProtegido(id) || abiertos.has(id);
+
+/** Abre un perfil con contraseña. Lanza "Contraseña incorrecta." si no coincide. */
+export async function desbloquear(id, contrasena) {
+  const reg = memoria.get(id);
+  if (!reg || !reg.cifrado) return true;
+  const llave = await C.derivarLlave(contrasena, reg.sal, reg.iter);
+  const perfil = await C.descifrar(llave, reg);
+  abiertos.set(id, { perfil, llave });
+  sessionStorage.setItem(kLlave(id), await C.exportarLlave(llave));
+  return true;
+}
+
+/** Cierra la sesión de un perfil con contraseña: hay que volver a escribirla para entrar. */
+export function bloquear(id) {
+  abiertos.delete(id);
+  sessionStorage.removeItem(kLlave(id));
+}
+
+function escribirRegistro(id, reg) {
+  memoria.set(id, reg);
+  if (bd) {
+    const anterior = colas.get(id) || Promise.resolve();
+    colas.set(id, anterior.then(() => operacion("readwrite", st => st.put(reg, id))).catch(e => { console.error(e); avisarLleno(); }));
+    return true;
+  }
+  return escribir(kPerfilLS(id), reg);
+}
+
+function actualizarIndice(p, protegido) {
+  const idx = listarPerfiles().filter(x => x.id !== p.id);
+  idx.unshift({ id: p.id, alias: p.alias || p.nombre || "Perfil", campo: p.campo, protegido: !!protegido });
+  escribir(K_INDICE, idx);
+}
+
+/** Protege el perfil con contraseña (o la cambia). Las claves de IA quedan guardadas cifradas dentro del perfil. */
+export async function ponerContrasena(p, contrasena) {
+  const sal = C.nuevaSal();
+  const llave = await C.derivarLlave(contrasena, sal);
+  const copia = recortar(structuredClone(p));
+  copia.recordarClave = true;
+  abiertos.set(p.id, { perfil: copia, llave });
+  sessionStorage.setItem(kLlave(p.id), await C.exportarLlave(llave));
+  sessionStorage.removeItem(kClaveSesion(p.id));
+  escribirRegistro(p.id, { cifrado: true, sal, iter: C.ITERACIONES_PBKDF2, ...(await C.cifrar(llave, copia)) });
+  actualizarIndice(p, true);
+}
+
+export function quitarContrasena(p) {
+  abiertos.delete(p.id);
+  sessionStorage.removeItem(kLlave(p.id));
+  memoria.delete(p.id);
+  guardarPerfil(p);
+}
+
+function recortar(copia) {
+  const grande = !!bd;
+  copia.ofertas = (copia.ofertas || []).slice(0, grande ? 600 : 150);
+  copia.vistas = (copia.vistas || []).slice(grande ? -10000 : -2000);
+  copia.historial = (copia.historial || []).slice(0, grande ? 2000 : 300);
+  return copia;
+}
+
 export function cargarPerfil(id) {
-  const guardado = memoria.get(id);
-  if (!guardado) return null;
+  const reg = memoria.get(id);
+  if (!reg) return null;
+  if (reg.cifrado) {
+    const a = abiertos.get(id);
+    return a ? Object.assign(perfilVacio(), structuredClone(a.perfil), { id }) : null;
+  }
+  const guardado = reg;
   const p = structuredClone(guardado);
   if (!p.recordarClave) {
     let k = {};
@@ -115,6 +197,22 @@ export function cargarPerfil(id) {
 }
 
 export function guardarPerfil(p) {
+  // Perfil con contraseña: se guarda cifrado (claves de IA incluidas).
+  const abierto = abiertos.get(p.id);
+  if (abierto) {
+    const copia = recortar(structuredClone(p));
+    abierto.perfil = copia;
+    const reg = memoria.get(p.id);
+    const anterior = colas.get(p.id) || Promise.resolve();
+    colas.set(p.id, anterior.then(async () => {
+      const nuevo = { cifrado: true, sal: reg.sal, iter: reg.iter, ...(await C.cifrar(abierto.llave, copia)) };
+      memoria.set(p.id, nuevo);
+      if (bd) await operacion("readwrite", st => st.put(nuevo, p.id));
+      else if (!escribir(kPerfilLS(p.id), nuevo)) throw new Error("lleno");
+    }).catch(e => { console.error(e); avisarLleno(); }));
+    actualizarIndice(p, true);
+    return true;
+  }
   const copia = structuredClone(p);
   if (!p.recordarClave) {
     sessionStorage.setItem(kClaveSesion(p.id), JSON.stringify({ apiKey: p.apiKey || "", geminiKey: p.geminiKey || "", tavilyKey: p.tavilyKey || "" }));
@@ -122,26 +220,15 @@ export function guardarPerfil(p) {
   } else {
     sessionStorage.removeItem(kClaveSesion(p.id));
   }
-  // Límites razonables (con IndexedDB hay mucho espacio; en localStorage se recorta más)
-  const grande = !!bd;
-  copia.ofertas = (copia.ofertas || []).slice(0, grande ? 600 : 150);
-  copia.vistas = (copia.vistas || []).slice(grande ? -10000 : -2000);
-  copia.historial = (copia.historial || []).slice(0, grande ? 2000 : 300);
-
-  memoria.set(p.id, copia);
-  if (bd) {
-    operacion("readwrite", st => st.put(copia, p.id)).catch(e => { console.error(e); avisarLleno(); });
-  } else if (!escribir(kPerfilLS(p.id), copia)) {
-    return false;
-  }
-  const idx = listarPerfiles().filter(x => x.id !== p.id);
-  idx.unshift({ id: p.id, alias: p.alias || p.nombre || "Perfil", campo: p.campo });
-  escribir(K_INDICE, idx);
+  recortar(copia);
+  if (!escribirRegistro(p.id, copia)) return false;
+  actualizarIndice(p, false);
   return true;
 }
 
 export function borrarPerfil(id) {
   memoria.delete(id);
+  bloquear(id);
   if (bd) operacion("readwrite", st => st.delete(id)).catch(console.error);
   localStorage.removeItem(kPerfilLS(id));
   sessionStorage.removeItem(kClaveSesion(id));
@@ -154,20 +241,43 @@ export function activarPerfil(id) { escribir(K_ACTIVO, id); }
 export function cerrarPerfil() { localStorage.removeItem(K_ACTIVO); }
 
 // Exportar/importar: permite llevar el perfil a otra computadora o hacer respaldo.
-export function exportarPerfil(p, incluirClave) {
+// Si el perfil tiene contraseña, el respaldo sale cifrado con la misma contraseña.
+export async function exportarPerfil(p, incluirClave) {
   const datos = { ...p, apiKey: incluirClave ? p.apiKey : "", geminiKey: incluirClave ? p.geminiKey : "", tavilyKey: incluirClave ? p.tavilyKey : "" };
-  return new Blob([JSON.stringify({ app: "cvmatch-web", version: 1, perfil: datos }, null, 1)], { type: "application/json" });
+  const abierto = abiertos.get(p.id);
+  let contenido;
+  if (abierto) {
+    const reg = memoria.get(p.id);
+    contenido = { app: "cvmatch-web", version: 1, cifrado: true, alias: p.alias, sal: reg.sal, iter: reg.iter, ...(await C.cifrar(abierto.llave, datos)) };
+  } else {
+    contenido = { app: "cvmatch-web", version: 1, perfil: datos };
+  }
+  return new Blob([JSON.stringify(contenido, null, 1)], { type: "application/json" });
 }
 
-export function importarPerfil(texto) {
-  const d = JSON.parse(texto);
-  if (d.app !== "cvmatch-web" || !d.perfil) throw new Error("El archivo no es un respaldo de CV Match.");
-  const p = Object.assign(perfilVacio(), d.perfil);
+/** true si el respaldo está cifrado y hay que pedir la contraseña antes de importarlo. */
+export function respaldoCifrado(texto) {
+  try { const d = JSON.parse(texto); return d.app === "cvmatch-web" && !!d.cifrado; } catch { return false; }
+}
+
+export async function importarPerfil(texto, contrasena) {
+  let d;
+  try { d = JSON.parse(texto); } catch { throw new Error("El archivo no es un respaldo de CV Match."); }
+  if (d.app !== "cvmatch-web" || (!d.perfil && !d.cifrado)) throw new Error("El archivo no es un respaldo de CV Match.");
+  let datos = d.perfil;
+  if (d.cifrado) {
+    if (!contrasena) throw new Error("Este respaldo tiene contraseña: escríbela para importarlo.");
+    datos = await C.descifrar(await C.derivarLlave(contrasena, d.sal, d.iter), d);
+  }
+  const p = Object.assign(perfilVacio(), datos);
   if (listarPerfiles().some(x => x.id === p.id)) p.id = nuevoId();
   if (!p.apiKey && !p.geminiKey) p.recordarClave = true;
-  guardarPerfil(p);
+  if (d.cifrado) await ponerContrasena(p, contrasena);
+  else guardarPerfil(p);
   return p;
 }
+
+export async function esperarGuardado() { await Promise.all([...colas.values()]); }
 
 export function usoAlmacen() {
   let total = 0;
