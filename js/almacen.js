@@ -83,7 +83,7 @@ export function perfilVacio() {
   return {
     id: nuevoId(), creado: new Date().toISOString(), version: 1,
     alias: "", nombre: "", email: "", telefono: "", linkedin: "", ciudad: "", pais: "",
-    apiKey: "", geminiKey: "", recordarClave: true,
+    apiKey: "", geminiKey: "", tavilyKey: "", recordarClave: true,
     cvTexto: "", cvArchivo: "",
     campo: "", areas: [], areasPropias: [], seniority: "", idiomas: "Español nativo",
     modalidades: ["remoto_mundial", "remoto_region"], region: "LATAM", paisesDestino: [],
@@ -96,7 +96,7 @@ export function perfilVacio() {
     ofertas: [],      // ofertas encontradas (las más recientes primero)
     vistas: [],       // claves de ofertas ya vistas o descartadas
     historial: [],    // postulaciones con CV generado y estado
-    gasto: { usd: 0, llamadas: 0, busquedas: 0 },
+    gasto: { usd: 0, llamadas: 0, busquedas: 0, tavily: 0 },
   };
 }
 
@@ -109,7 +109,7 @@ export function cargarPerfil(id) {
   if (!p.recordarClave) {
     let k = {};
     try { k = JSON.parse(sessionStorage.getItem(kClaveSesion(id)) || "{}"); } catch { k = {}; }
-    p.apiKey = k.apiKey || ""; p.geminiKey = k.geminiKey || "";
+    p.apiKey = k.apiKey || ""; p.geminiKey = k.geminiKey || ""; p.tavilyKey = k.tavilyKey || "";
   }
   return Object.assign(perfilVacio(), p, { id });
 }
@@ -117,8 +117,8 @@ export function cargarPerfil(id) {
 export function guardarPerfil(p) {
   const copia = structuredClone(p);
   if (!p.recordarClave) {
-    sessionStorage.setItem(kClaveSesion(p.id), JSON.stringify({ apiKey: p.apiKey || "", geminiKey: p.geminiKey || "" }));
-    copia.apiKey = ""; copia.geminiKey = "";
+    sessionStorage.setItem(kClaveSesion(p.id), JSON.stringify({ apiKey: p.apiKey || "", geminiKey: p.geminiKey || "", tavilyKey: p.tavilyKey || "" }));
+    copia.apiKey = ""; copia.geminiKey = ""; copia.tavilyKey = "";
   } else {
     sessionStorage.removeItem(kClaveSesion(p.id));
   }
@@ -155,7 +155,7 @@ export function cerrarPerfil() { localStorage.removeItem(K_ACTIVO); }
 
 // Exportar/importar: permite llevar el perfil a otra computadora o hacer respaldo.
 export function exportarPerfil(p, incluirClave) {
-  const datos = { ...p, apiKey: incluirClave ? p.apiKey : "", geminiKey: incluirClave ? p.geminiKey : "" };
+  const datos = { ...p, apiKey: incluirClave ? p.apiKey : "", geminiKey: incluirClave ? p.geminiKey : "", tavilyKey: incluirClave ? p.tavilyKey : "" };
   return new Blob([JSON.stringify({ app: "cvmatch-web", version: 1, perfil: datos }, null, 1)], { type: "application/json" });
 }
 

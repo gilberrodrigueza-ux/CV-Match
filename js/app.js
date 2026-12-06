@@ -3,6 +3,7 @@ import * as A from "./almacen.js";
 import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js";
 import * as P from "./prompts.js";
 import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido } from "./fuentes.js";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js";
 import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js";
 
 // ---------------------------------------------------------------- utilidades
@@ -182,6 +183,7 @@ function validarPaso(paso, b) {
   if (paso === 0 && !b.apiKey && !b.geminiKey) return "Pega al menos una clave: la de Anthropic (Claude) o la de Google (Gemini).";
   if (paso === 0 && b.apiKey && !/^sk-ant-/.test(b.apiKey)) return "La clave de Anthropic debe empezar con sk-ant-.";
   if (paso === 0 && b.geminiKey && b.geminiKey.length < 30) return "La clave de Google parece incompleta.";
+  if (paso === 0 && b.tavilyKey && !/^tvly-/.test(b.tavilyKey)) return "La clave de Tavily debe empezar con tvly-.";
   if (paso === 1 && (b.cvTexto || "").trim().length < 200) return "Sube tu CV o pega su texto (parece demasiado corto).";
   if (paso === 2 && !(b.nombre || "").trim()) return "Escribe tu nombre completo.";
   if (paso === 2 && !(b.pais || "").trim()) return "Indica el país donde vives: se usa para saber a qué ofertas puedes aplicar.";
@@ -222,12 +224,29 @@ function pasoClave(c, b) {
         <div class="acciones"><button class="secundario" id="probar-gemini">Probar</button><span id="res-gemini" class="nota"></span></div>
       </div>
     </div>
+    <div class="bloque-clave">
+      <h3>Tavily <small>— opcional: abarata la búsqueda de ofertas</small></h3>
+      <p class="nota">Buscador web para IA con 1000 búsquedas gratis al mes. Si lo agregas, CV Match busca las ofertas con Tavily y
+        la IA solo lee los resultados, lo que cuesta mucho menos que la búsqueda web de Claude o Gemini. Si Tavily falla o se acaba
+        el cupo, se usa la búsqueda de la IA.</p>
+      <ol class="instrucciones"><li>Crea una cuenta gratis en <a href="https://app.tavily.com" target="_blank" rel="noopener">app.tavily.com</a> y copia tu API key.</li></ol>
+      ${campoTexto("clave-tavily", "Clave de Tavily", b.tavilyKey, { tipo: "password", ph: "tvly-..." })}
+      <div class="acciones"><button class="secundario" id="probar-tavily">Probar</button><span id="res-tavily" class="nota"></span></div>
+    </div>
     <p class="aviso-privacidad">Importante: en la <strong>capa gratis de Gemini</strong>, Google puede usar lo que envías (incluido tu CV) para mejorar sus productos y personas pueden revisarlo. Si te preocupa, activa la facturación en Google AI Studio o usa Claude, que no entrena con los datos de su API.</p>
     <label class="check"><input type="checkbox" id="recordar" ${b.recordarClave ? "checked" : ""}>
       Recordar las claves en este navegador <small>(desmárcalo en computadoras compartidas: se borrarán al cerrar el navegador)</small></label>`;
   $("#clave").oninput = e => { b.apiKey = e.target.value.trim(); ajustarModelos(b); };
   $("#clave-gemini").oninput = e => { b.geminiKey = e.target.value.trim(); ajustarModelos(b); };
   $("#recordar").onchange = e => { b.recordarClave = e.target.checked; };
+  $("#clave-tavily").oninput = e => { b.tavilyKey = e.target.value.trim(); };
+  $("#probar-tavily").onclick = async () => {
+    const r = $("#res-tavily");
+    if (!b.tavilyKey) { r.textContent = "Pega primero la clave."; r.className = "nota error"; return; }
+    r.textContent = "Probando…"; r.className = "nota";
+    try { await probarTavily(b.tavilyKey); r.textContent = "✓ La clave funciona (usó 1 búsqueda de tu cupo)."; r.className = "nota ok"; }
+    catch (e) { r.textContent = e.message; r.className = "nota error"; }
+  };
   const probar = async (prov, salida) => {
     const r = $(salida);
     if (!tieneClave(b, prov)) { r.textContent = "Pega primero la clave."; r.className = "nota error"; return; }
@@ -425,7 +444,7 @@ function seccionCuenta() {
   const kb = Math.round(uso.bytes / 1024);
   return `<section class="tarjeta">
     <h2>Respaldo, gastos y datos</h2>
-    <p>Gasto estimado con este perfil: <strong>${dinero(perfil.gasto.usd)}</strong> en ${perfil.gasto.llamadas} llamadas a la IA y ${perfil.gasto.busquedas} búsquedas web.
+    <p>Gasto estimado con este perfil: <strong>${dinero(perfil.gasto.usd)}</strong> en ${perfil.gasto.llamadas} llamadas a la IA y ${perfil.gasto.busquedas} búsquedas web de la IA${perfil.gasto.tavily ? `, más ${perfil.gasto.tavily} búsquedas en Tavily (ve tu cupo en app.tavily.com)` : ""}.
       El gasto real lo ves en <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">console.anthropic.com</a> (Claude) o en <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener">aistudio.google.com</a> (Gemini).</p>
     <p>Respuestas guardadas sobre tu experiencia: <strong>${perfil.hechos.length}</strong>. Espacio usado en este navegador: ${kb} KB (${uso.tipo}).</p>
     <div class="acciones">
@@ -480,7 +499,8 @@ function vistaBuscar() {
         }).join("")}
       </div>
       <label class="check"><input type="checkbox" id="b-forzar"> Buscar en la web también las áreas buscadas hace menos de ${perfil.horasEntreBusquedas || 6} horas <small>(si no, se omiten para no pagar dos veces por lo mismo)</small></label>
-      <p class="nota">Búsqueda web con ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])}. ${proveedorDe(perfil.modeloBusqueda) === "gemini"
+      <p class="nota">${perfil.tavilyKey ? `Búsqueda web con <strong>Tavily</strong> (gratis hasta 1000 búsquedas al mes; usa 1 o 2 por área) y ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])} solo para leer los resultados, que cuesta centavos. Si Tavily falla, se usa la búsqueda de la IA:` : ""}
+        Búsqueda web con ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])}. ${proveedorDe(perfil.modeloBusqueda) === "gemini"
         ? "En la capa gratis de Gemini no tiene costo, pero tiene límites diarios."
         : `Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa (${areas.length} áreas).`} Las bolsas de empleo remoto son gratis.</p>
     </details>
@@ -521,6 +541,7 @@ async function buscar() {
   const paso = t => { const li = document.createElement("li"); li.textContent = t; prog.appendChild(li); return li; };
 
   const forzar = $("#b-forzar").checked;
+  let tavilyFallo = false;
   const horas = perfil.horasEntreBusquedas || 6;
   perfil.ultimaBusquedaArea = perfil.ultimaBusquedaArea || {};
   // Duplicados: por enlace y por empresa + puesto (la misma oferta suele estar en LinkedIn, Indeed y el portal de la empresa)
@@ -556,21 +577,64 @@ async function buscar() {
       if (usarWeb && !forzar && hace < horas) {
         paso(`${area.nombre}: búsqueda web omitida (ya se buscó hace ${hace < 1 ? "menos de 1 hora" : Math.floor(hace) + " h"})`);
       } else if (usarWeb) {
-        const li = paso(`${area.nombre}: buscando en la web con IA (puede tardar 1 minuto)…`);
-        try {
-          const r = await llamarJSON({
-            perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BUSCADOR, maxTokens: 4000, senal,
-            mensaje: P.promptBuscar(perfil, area, modTexto), herramientas: ["busqueda"], alGastar: gastar,
-          });
-          const lista = ((r.json && r.json.ofertas) || []).filter(o => urlSegura(o.url));
-          const antes = nuevas.length; agregar(lista, area);
-          perfil.ultimaBusquedaArea[area.nombre] = new Date().toISOString();
-          li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en la web`;
-        } catch (e) {
-          if (e.name === "AbortError") throw e;
-          li.textContent = `${area.nombre}: la búsqueda web falló (${e.message})`;
-          li.className = "error";
-          if (e.tipo === "clave" || e.tipo === "saldo" || e.tipo === "busqueda") throw e;
+        let hecho = false;
+        // 1) Tavily (si el usuario tiene clave): busca y la IA solo lee los resultados.
+        if (perfil.tavilyKey && !tavilyFallo) {
+          const li = paso(`${area.nombre}: buscando en la web con Tavily…`);
+          try {
+            const resultados = [], urls = new Set();
+            for (const q of consultasTavily(perfil, area)) {
+              for (const r of await buscarTavily(perfil.tavilyKey, q, { senal })) {
+                if (r.url && !urls.has(r.url)) { urls.add(r.url); resultados.push(r); }
+              }
+              perfil.gasto.tavily = (perfil.gasto.tavily || 0) + 1;
+            }
+            let lista = [];
+            if (resultados.length) {
+              li.textContent = `${area.nombre}: leyendo ${resultados.length} resultados de Tavily con IA…`;
+              const r = await llamarJSON({
+                perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_LECTOR_RESULTADOS, maxTokens: 4000, senal,
+                mensaje: P.promptLeerResultados(perfil, area, resultados), alGastar: gastar,
+              });
+              // Solo se aceptan ofertas cuyo enlace venga de los resultados: la IA no puede inventar enlaces.
+              lista = ((r.json && r.json.ofertas) || []).map(o => ({ ...o, url: (resultados[o.r] || {}).url || "" }))
+                .filter(o => urlSegura(o.url));
+            }
+            const antes = nuevas.length; agregar(lista, area);
+            perfil.ultimaBusquedaArea[area.nombre] = new Date().toISOString();
+            li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en la web (Tavily)`;
+            hecho = true;
+          } catch (e) {
+            if (e.name === "AbortError") throw e;
+            li.className = "error";
+            if (String(e.tipo || "").startsWith("tavily")) {
+              tavilyFallo = true;   // no se insiste con Tavily en esta búsqueda
+              li.textContent = `${area.nombre}: ${e.message} Se usa la búsqueda web de la IA.`;
+            } else {
+              li.textContent = `${area.nombre}: la búsqueda web falló (${e.message})`;
+              if (e.tipo === "clave" || e.tipo === "saldo") throw e;
+              hecho = true;
+            }
+          }
+        }
+        // 2) Búsqueda web integrada de la IA (sin Tavily o si Tavily falló).
+        if (!hecho) {
+          const li = paso(`${area.nombre}: buscando en la web con IA (puede tardar 1 minuto)…`);
+          try {
+            const r = await llamarJSON({
+              perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BUSCADOR, maxTokens: 4000, senal,
+              mensaje: P.promptBuscar(perfil, area, modTexto), herramientas: ["busqueda"], alGastar: gastar,
+            });
+            const lista = ((r.json && r.json.ofertas) || []).filter(o => urlSegura(o.url));
+            const antes = nuevas.length; agregar(lista, area);
+            perfil.ultimaBusquedaArea[area.nombre] = new Date().toISOString();
+            li.textContent = `${area.nombre}: ${nuevas.length - antes} ofertas nuevas en la web`;
+          } catch (e) {
+            if (e.name === "AbortError") throw e;
+            li.textContent = `${area.nombre}: la búsqueda web falló (${e.message})`;
+            li.className = "error";
+            if (e.tipo === "clave" || e.tipo === "saldo" || e.tipo === "busqueda") throw e;
+          }
         }
       }
     }

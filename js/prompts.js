@@ -102,6 +102,32 @@ Devuelve SOLO este JSON (máximo 8 ofertas, las más relevantes primero; [] si n
 }]}`;
 }
 
+// ---------- Leer resultados de Tavily ----------
+export const SISTEMA_LECTOR_RESULTADOS = `Lees resultados de un buscador web y extraes SOLO ofertas de empleo concretas y vigentes
+que aparezcan en ellos. Nunca inventas ofertas, empresas ni enlaces: cada oferta debe corresponder a uno de los
+resultados, con su mismo enlace. Respondes SOLO con JSON válido.`;
+
+export function promptLeerResultados(p, area, resultados) {
+  const lista = resultados.map((r, i) => `[${i}] ${r.titulo}\nURL: ${r.url}${r.fecha ? "\nFecha: " + r.fecha : ""}\n${r.contenido}`).join("\n\n");
+  return `Hoy es ${hoy()}. Estos son resultados de búsqueda para el área "${area.nombre}".
+
+Candidato: ${p.resumenCV || "(sin resumen)"} · Nivel: ${p.seniority || "?"}
+Dónde puede trabajar:
+${reglaElegibilidad(p)}
+${p.excluir ? "Descarta títulos que contengan: " + p.excluir : ""}
+
+RESULTADOS:
+${lista}
+
+Extrae las ofertas de empleo concretas (una página de UNA vacante, o un listado donde se identifique claramente
+un puesto y una empresa). Descarta: artículos, listados genéricos sin puesto concreto, ofertas cerradas, de más
+de 6 semanas, o que claramente no sean elegibles para el candidato.
+
+Devuelve SOLO este JSON (el campo "r" es el número del resultado de donde sale la oferta):
+{"ofertas": [{"r": 0, "titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
+  "restriccion_remoto": "", "fuente": "sitio", "fecha": "", "salario": "", "resumen": "2 frases con lo principal"}]}`;
+}
+
 // ---------- Ranking rápido ----------
 export const SISTEMA_RANKER = `Eres un reclutador que hace un primer filtro rápido de ofertas para un candidato.
 Eres realista: no infles puntajes. Respondes SOLO con JSON válido.`;
