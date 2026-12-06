@@ -74,6 +74,10 @@ python -m http.server 8000
 
 Luego abre `http://localhost:8000`.
 
+## Publicar cambios
+
+Antes de subir cambios, ejecuta `python herramientas/versionar.py`. Eso agrega una versión nueva a los enlaces de JS y CSS, para que los navegadores carguen los archivos nuevos y no copias viejas guardadas en caché.
+
 ## Estructura
 
 ```
