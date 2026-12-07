@@ -1,0 +1,370 @@
+Operation canceled.	Operação cancelada.
+See your usage in “My plan”.	Veja seu uso em “Meu plano”.
+An error occurred:	Ocorreu um erro:
+Your plan and this month's usage	Seu plano e o uso deste mês
+Sign out	Sair da conta
+· Sign out	· Sair
+Free plan	Plano grátis
+My account	Minha conta
+Estimated AI spend with this profile (Claude and Gemini)	Gasto estimado com IA neste perfil (Claude e Gemini)
+Sign out (you'll need the password to come back in)	Sair (a senha será pedida para entrar de novo)
+Switch profile	Trocar de perfil
+Profile	Perfil
+Find jobs that fit you and tailor your CV to each one	Encontre vagas que combinam com você e adapte seu currículo para cada uma
+CV Match finds remote and international jobs for your profile, tells you how well you fit each one and builds a CV tailored to the posting,	O CV Match busca vagas remotas e internacionais para o seu perfil, diz o quanto você combina com cada uma e monta um currículo adaptado à vaga,
+without making anything up	sem inventar nada
+: whatever your CV doesn't say, it asks you.	: o que o seu currículo não diz, ele pergunta.
+Sign in	Entrar
+Username	Usuário
+Password	Senha
+Cancel	Cancelar
+I forgot my password	Esqueci minha senha
+This backup has a password	Este backup tem senha
+Backup password	Senha do backup
+Import	Importar
+Create new profile	Criar novo perfil
+Import backup	Importar backup
+1. Your AI key	1. Sua chave de IA
+You use your own Claude (Anthropic) or Gemini (Google) key, or both. You only pay for what you use: searching for jobs costs cents and tailoring a CV about 10 to 20 US cents. Gemini has a free tier with limits.	Você usa sua própria chave do Claude (Anthropic) ou do Gemini (Google), ou as duas. Paga só pelo que usa: buscar vagas custa centavos e adaptar um currículo, uns 10 a 20 centavos de dólar. O Gemini tem uma camada grátis com limites.
+2. Your CV and your areas	2. Seu currículo e suas áreas
+Upload your CV as PDF or Word and choose the job areas and the countries or work modes you're interested in.	Envie seu currículo em PDF ou Word e escolha as áreas de trabalho e os países ou modalidades que interessam.
+3. Search and tailor	3. Buscar e adaptar
+Search for jobs on the web and on remote job boards, and generate a Word or PDF CV for each application.	Busque vagas na web e em sites de vagas remotas, e gere um currículo em Word ou PDF para cada candidatura.
+Privacy	Privacidade
+In this mode there are no accounts and no server: your profiles, your CV and your keys are stored only in this browser. If you use a shared computer, protect your profile with a username and password so your data and keys are encrypted. To use your profile on another computer, export it from “My profile” and import it there.	Neste modo não há contas nem servidor: seus perfis, seu currículo e suas chaves ficam só neste navegador. Se usar um computador compartilhado, proteja seu perfil com usuário e senha: assim seus dados e chaves ficam criptografados. Para usar seu perfil em outro computador, exporte-o em “Meu perfil” e importe lá.
+Choose your profile	Escolha seu perfil
+Start by creating your profile	Comece criando seu perfil
+No field chosen	Nenhuma área escolhida
+Sign in with a CV Match account again	Voltar a entrar com uma conta do CV Match
+Checking…	Verificando…
+The password isn't stored anywhere, so it can't be recovered. If you have an exported backup, you can delete this profile and import the backup (which uses the password it was exported with).	A senha não fica salva em lugar nenhum, então não pode ser recuperada. Se você tem um backup exportado, pode excluir este perfil e importar o backup (que usa a senha com que foi exportado).
+Delete this profile	Excluir este perfil
+Delete the profile “	Excluir o perfil “
+” from this browser? This can't be undone.	” deste navegador? Não é possível desfazer.
+Profile imported.	Perfil importado.
+AI keys	Chaves de IA
+Your CV	Seu currículo
+Your details	Seus dados
+Job areas	Áreas de trabalho
+Where to search	Onde buscar
+Your plan	Seu plano
+My profile	Meu perfil
+Create profile	Criar perfil
+← Back	← Voltar
+Save changes	Salvar alterações
+Next →	Próximo →
+Save and start	Salvar e começar
+Encrypting your profile…	Criptografando seu perfil…
+Profile saved.	Perfil salvo.
+All set! You can now search for jobs.	Pronto! Já pode buscar vagas.
+Set up at least one AI: the Anthropic (Claude) key, the Google (Gemini) key or your own model.	Configure pelo menos uma IA: a chave da Anthropic (Claude), a do Google (Gemini) ou seu próprio modelo.
+The Anthropic key must start with sk-ant-.	A chave da Anthropic deve começar com sk-ant-.
+The Google key looks incomplete.	A chave do Google parece incompleta.
+The Tavily key must start with tvly-.	A chave do Tavily deve começar com tvly-.
+Upload your CV or paste its text (it looks too short).	Envie seu currículo ou cole o texto (parece curto demais).
+Enter your full name.	Escreva seu nome completo.
+Enter the country where you live: it's used to know which jobs you can apply to.	Informe o país onde você mora: ele é usado para saber a quais vagas você pode se candidatar.
+The password must be at least 8 characters long.	A senha deve ter pelo menos 8 caracteres.
+The passwords don't match.	As senhas não coincidem.
+A profile with that username already exists in this browser. Choose another one.	Já existe um perfil com esse usuário neste navegador. Escolha outro.
+Choose at least one job area.	Escolha pelo menos uma área de trabalho.
+Choose at least one work mode.	Escolha pelo menos uma modalidade.
+With your account, AI is included: you don't need keys or to pay per use. CV Match uses free services to read public job postings and paid models that	Com sua conta, a IA já vem incluída: você não precisa de chaves nem pagar por uso. O CV Match usa serviços gratuitos para ler vagas públicas e modelos pagos que
+don't train on your data	não treinam com seus dados
+for everything that includes your CV.	para tudo que envolve seu currículo.
+See your usage in	Veja seu uso em
+My plan	Meu plano
+You have the	Você tem o plano
+You're on the	Você está no plano
+. When you want more tailored CVs and analyses per month, upgrade to Pro (	. Quando quiser mais currículos adaptados e análises por mês, mude para o Pro (
+Your AI keys	Suas chaves de IA
+CV Match works with	O CV Match funciona com
+your own key	sua própria chave
+for Claude or Gemini, or with	do Claude ou do Gemini, ou com
+your own model	seu próprio modelo
+(free, for example Ollama on your PC). That way you only pay for what you use, or nothing, and nobody else sees your data. You can combine them: for example, search for jobs with your own model or with Gemini and write the CV with Claude.	(grátis, por exemplo o Ollama no seu PC). Assim você paga só pelo que usa, ou nada, e ninguém mais vê seus dados. Dá para combinar: por exemplo, buscar vagas com seu próprio modelo ou com o Gemini e escrever o currículo com o Claude.
+— recommended for writing the CV	— recomendado para escrever o currículo
+Go to	Acesse
+and create an account.	e crie uma conta.
+In	Em
+, add credit (USD 5 goes a long way).	, adicione saldo (com USD 5 dá para muito).
+, click	, clique em
+and copy the key.	e copie a chave.
+Test	Testar
+— has a free tier	— tem camada grátis
+with your Google account.	com sua conta do Google.
+Click	Clique em
+and copy it.	e copie-a.
+Optional: turn on billing for higher limits and Pro models.	Opcional: ative o faturamento para limites maiores e modelos Pro.
+My own model	Meu próprio modelo
+— optional: Ollama or LM Studio on your PC, OpenRouter, Groq or another OpenAI-compatible service	— opcional: Ollama ou LM Studio no seu PC, OpenRouter, Groq ou outro compatível com OpenAI
+Use it to avoid paying Claude or Google. With Ollama or LM Studio your CV never leaves your computer. These models don't search the internet: to find jobs add Tavily (below, free) or use the job boards, and to tailor a CV paste the job text. Models that fit on a laptop write CVs less carefully: review them before sending.	Use para não pagar ao Claude nem ao Google. Com Ollama ou LM Studio seu currículo não sai do seu computador. Esses modelos não buscam na internet: para buscar vagas adicione o Tavily (abaixo, grátis) ou use os sites de vagas, e para adaptar um currículo cole o texto da vaga. Os modelos que cabem num notebook escrevem currículos com menos cuidado: revise antes de enviar.
+Service	Serviço
+— optional: makes job searches cheaper	— opcional: barateia a busca de vagas
+A web search engine for AI with 1,000 free searches a month. If you add it, CV Match finds jobs with Tavily and the AI only reads the results, which costs much less than Claude's or Gemini's web search. If Tavily fails or runs out, the AI's search is used.	Buscador web para IA com 1.000 buscas grátis por mês. Se você adicionar, o CV Match busca as vagas com o Tavily e a IA só lê os resultados, o que custa bem menos que a busca web do Claude ou do Gemini. Se o Tavily falhar ou a cota acabar, usa-se a busca da IA.
+Create a free account at	Crie uma conta grátis em
+and copy your API key.	e copie sua API key.
+Gemini free tier	camada grátis do Gemini
+, Google may use what you send (including your CV) to improve its products and people may review it. If that worries you, turn on billing in Google AI Studio or use Claude, which doesn't train on API data.	, o Google pode usar o que você envia (inclusive seu currículo) para melhorar seus produtos e pessoas podem revisá-lo. Se isso preocupa, ative o faturamento no Google AI Studio ou use o Claude, que não treina com dados da API.
+Remember keys in this browser	Lembrar as chaves neste navegador
+(uncheck on shared computers: they'll be erased when you close the browser)	(desmarque em computadores compartilhados: serão apagadas ao fechar o navegador)
+Anthropic key	Chave da Anthropic
+Google key	Chave do Google
+Address (ends in /v1)	Endereço (termina em /v1)
+Model name	Nome do modelo
+Key (if the service requires one)	Chave (se o serviço pedir)
+empty for Ollama and LM Studio	vazio para Ollama e LM Studio
+Tavily key	Chave do Tavily
+Enter the address and the model name.	Escreva o endereço e o nome do modelo.
+Testing… (a local model may take a while to load the first time)	Testando… (um modelo local pode demorar para carregar na primeira vez)
+✓ It replies: “	✓ Responde: “
+Paste the key first.	Cole a chave primeiro.
+Testing…	Testando…
+✓ The key works (it used 1 search from your quota).	✓ A chave funciona (usou 1 busca da sua cota).
+✓ The key works.	✓ A chave funciona.
+(Not available with your key:	(Indisponível com sua chave:
+Ollama (on this computer)	Ollama (neste computador)
+Install Ollama from	Instale o Ollama a partir de
+and download a model. In PowerShell:	e baixe um modelo. No PowerShell:
+(with 16 GB of RAM or a GPU with 8 GB or more; if your machine is more modest,	(com 16 GB de RAM ou uma GPU de 8 GB ou mais; se o seu equipamento for mais modesto,
+Allow this page to talk to Ollama. In PowerShell:	Permita que esta página converse com o Ollama. No PowerShell:
+Quit Ollama from the icon next to the clock and open it again.	Feche o Ollama pelo ícone ao lado do relógio e abra de novo.
+. If the browser asks whether this page can access devices on your local network, choose	. Se o navegador perguntar se esta página pode acessar dispositivos da sua rede local, escolha
+Allow	Permitir
+LM Studio (on this computer)	LM Studio (neste computador)
+In LM Studio download a model (for example Qwen3 14B) and load it.	No LM Studio baixe um modelo (por exemplo Qwen3 14B) e carregue-o.
+, turn on	, ative
+and, in the server settings,	e, nas configurações do servidor,
+Type the model name here exactly as it appears in LM Studio and click	Escreva aqui o nome do modelo exatamente como aparece no LM Studio e clique em
+. If the browser asks for access to your local network, choose	. Se o navegador pedir acesso à sua rede local, escolha
+OpenRouter (cloud, has free models)	OpenRouter (na nuvem, tem modelos grátis)
+Create an account at	Crie uma conta em
+and paste the key. Models ending in	e cole a chave. Os modelos que terminam em
+are free, with daily limits. Works from any computer. Free models may use what you send for training.	são grátis, com limites diários. Funciona em qualquer computador. Os modelos grátis podem usar o que você envia para treinamento.
+Groq (cloud, very fast)	Groq (na nuvem, muito rápido)
+Create a key at	Crie uma chave em
+. It has a free tier with per-minute and per-day limits.	. Tem camada grátis com limites por minuto e por dia.
+Other OpenAI-compatible	Outro compatível com OpenAI
+Any service using the OpenAI format (DeepSeek, Mistral, OpenAI…). The address must end in	Qualquer serviço com o formato da OpenAI (DeepSeek, Mistral, OpenAI…). O endereço deve terminar em
+. For security, this page only connects to: this computer, OpenRouter, Groq, DeepSeek, Mistral and OpenAI.	. Por segurança, esta página só se conecta a: este computador, OpenRouter, Groq, DeepSeek, Mistral e OpenAI.
+Upload your most complete CV. It is the	Envie seu currículo mais completo. Ele é a
+single source of truth	única fonte da verdade
+: CV Match never adds experience, figures or certifications that aren't here or that you don't confirm.	: o CV Match nunca acrescenta experiência, números ou certificações que não estejam aqui ou que você não confirme.
+Choose file	Escolher arquivo
+or drag it here	ou arraste aqui
+PDF, Word (.docx) or text	PDF, Word (.docx) ou texto
+Or paste your CV text here	Ou cole aqui o texto do seu currículo
+Your CV text	Texto do seu currículo
+(you can review and correct it)	(você pode revisar e corrigir)
+✓ CV read by the AI.	✓ Currículo lido pela IA.
+Reading the file…	Lendo o arquivo…
+Very little text was extracted. If it's a scanned PDF (image), paste the text by hand.	Foi extraído muito pouco texto. Se for um PDF escaneado (imagem), cole o texto manualmente.
+The AI is reading your CV to fill in your details…	A IA está lendo seu currículo para preencher seus dados…
+✓ CV read. Review your details in the next step.	✓ Currículo lido. Revise seus dados no próximo passo.
+Couldn't analyze with AI (	Não foi possível analisar com IA (
+). You can continue and fill in the details by hand.	). Você pode seguir e preencher os dados manualmente.
+Brazil	Brasil
+Canada	Canadá
+Spain	Espanha
+United States	Estados Unidos
+Mexico	México
+Panama	Panamá
+Peru	Peru
+Dominican Republic	República Dominicana
+Germany	Alemanha
+France	França
+Italy	Itália
+Netherlands	Países Baixos
+United Kingdom	Reino Unido
+They're used in your CV header and to know which jobs you can apply to.	São usados no cabeçalho dos seus currículos e para saber a quais vagas você pode se candidatar.
+Level	Nível
+E.g. ana.mora	Ex. ana.mora
+You choose your profile with this name when signing in.	Com este nome você escolhe seu perfil ao entrar.
+Full name	Nome completo
+Email	E-mail
+Phone	Telefone
+City	Cidade
+Country where you live	País onde você mora
+Languages and level	Idiomas e nível
+Spanish native, English C1	Espanhol nativo, Inglês C1
+address	endereço
+(recommended)	(recomendada)
+With a password, your CV, your details and your AI keys are encrypted in this browser and nobody else using this computer can see them. It can't be recovered if you forget it: keep a backup from “My profile”.	Com senha, seu currículo, seus dados e suas chaves de IA ficam criptografados neste navegador e ninguém mais que use este computador pode vê-los. Não é possível recuperá-la se você esquecer: guarde um backup em “Meu perfil”.
+At least 8 characters.	Mínimo de 8 caracteres.
+Repeat the password	Repita a senha
+What do you want to work in?	Em que você quer trabalhar?
+Other areas or roles you want to search for	Outras áreas ou cargos que você quer buscar
+(comma-separated)	(separados por vírgula)
+Job areas in	Áreas de trabalho em
+Each area is searched separately. Choose the ones you're interested in.	Cada área é buscada separadamente. Escolha as que interessam.
+Usually on-site	Costuma ser presencial
+· on-site	· presencial
+Where do you want to work?	Onde você quer trabalhar?
+Your region for remote work	Sua região para trabalho remoto
+Job posting language	Idioma das vagas
+Companies you want to follow	Empresas que você quer seguir
+Paste the link to each company's careers page. CV Match checks there directly, for free, on every search. Works with portals from	Cole o link da página de vagas de cada empresa. O CV Match confere lá direto, grátis, em cada busca. Funciona com portais de
+Company (e.g. ServiceNow)	Empresa (ex. ServiceNow)
+. To find it, open “Careers” or “Work with us” on the company's site and copy the link to the list of openings.	. Para encontrá-lo, abra “Careers” ou “Trabalhe conosco” no site da empresa e copie o link da lista de vagas.
+Add	Adicionar
+AI models	Modelos de IA
+You can combine them: for example Gemini to search and rank jobs (cheaper or free) and Claude to analyze and write your CV.	Dá para combinar: por exemplo o Gemini para buscar e classificar vagas (mais barato ou grátis) e o Claude para analisar e escrever seu currículo.
+To search and rank jobs	Para buscar e classificar vagas
+To analyze and write your CV	Para analisar e redigir seu currículo
+Countries you'd relocate to	Países para onde você se mudaria
+E.g. Spain, Canada	Ex. Espanha, Canadá
+Only if you checked “In other countries”.	Só se você marcou “Em outros países”.
+Spanish and English	Espanhol e inglês
+Spanish, English and Portuguese	Espanhol, inglês e português
+Spanish only	Só espanhol
+English only	Só inglês
+Portuguese only	Só português
+Exclude titles containing	Excluir títulos que contenham
+Comma-separated words.	Palavras separadas por vírgula.
+Desired minimum salary (optional)	Salário mínimo desejado (opcional)
+E.g. USD 3000 a month	Ex. USD 3000 por mês
+Remove	Remover
+portal not supported	portal não suportado
+You don't follow any companies yet.	Você ainda não segue nenhuma empresa.
+Enter the company name and the link.	Escreva o nome da empresa e o link.
+That link isn't from a supported portal (	Esse link não é de um portal compatível (
+). That company's openings can still show up through the AI web search.	). As vagas dessa empresa ainda podem aparecer na busca web com IA.
+Backup, spend and data	Backup, gastos e dados
+Estimated spend with this profile:	Gasto estimado com este perfil:
+AI calls and	chamadas à IA e
+AI web searches	buscas web da IA
+. You can see the actual spend at	. O gasto real você vê em
+(Claude) or at	(Claude) ou em
+(Gemini).	(Gemini).
+Saved answers about your experience:	Respostas salvas sobre sua experiência:
+. Space used in this browser:	. Espaço usado neste navegador:
+KB (	KB (
+Export backup	Exportar backup
+See my saved answers	Ver minhas respostas salvas
+Delete found jobs	Apagar vagas encontradas
+Username and password	Usuário e senha
+, plus	, mais
+Tavily searches (check your quota at app.tavily.com)	buscas no Tavily (veja sua cota em app.tavily.com)
+🔒 Your profile is protected: your data and AI keys are encrypted in this browser. When you sign out, the password is required to come back in. Backups you export are also encrypted with this password.	🔒 Seu perfil está protegido: seus dados e chaves de IA estão criptografados neste navegador. Ao sair, a senha é pedida para entrar de novo. Os backups que você exportar também ficam criptografados com esta senha.
+Your profile has no password: anyone using this browser can open it. Add one to encrypt your data and your AI keys.	Seu perfil não tem senha: qualquer pessoa que use este navegador pode abri-lo. Coloque uma para criptografar seus dados e suas chaves de IA.
+New password	Nova senha
+Change password	Alterar senha
+Protect with a password	Proteger com senha
+Remove the password	Remover a senha
+Include your AI keys in the backup? It will be encrypted with your password.	Incluir suas chaves de IA no backup? Ele ficará criptografado com sua senha.
+Include your AI keys in the backup? OK: includes them (the file is NOT encrypted: keep it somewhere safe). Cancel: without the keys (you'll have to paste them when importing).	Incluir suas chaves de IA no backup? OK: inclui (o arquivo NÃO fica criptografado: guarde em lugar seguro). Cancelar: sem as chaves (você terá de colá-las ao importar).
+Encrypting…	Criptografando…
+Password saved. Your profile is now encrypted.	Senha salva. Seu perfil foi criptografado.
+Remove the password? Your data will be unencrypted in this browser.	Remover a senha? Seus dados ficarão sem criptografia neste navegador.
+Password removed.	Senha removida.
+No answers yet. They're saved when you answer the questions while tailoring a CV.	Ainda não há respostas. Elas são salvas quando você responde às perguntas ao adaptar um currículo.
+Delete	Apagar
+Delete the list of found jobs? Your applications and generated CVs are kept.	Apagar a lista de vagas encontradas? Suas candidaturas e currículos gerados são mantidos.
+Jobs deleted.	Vagas apagadas.
+” with its CV, answers and applications from this browser? This can't be undone.	” com seu currículo, respostas e candidaturas deste navegador? Não é possível desfazer.
+Profile deleted.	Perfil excluído.
+Search jobs	Buscar vagas
+Search options	Opções de busca
+Areas	Áreas
+Sources	Fontes
+AI web search	Busca web com IA
+(LinkedIn, Indeed, company portals…)	(LinkedIn, Indeed, portais de empresas…)
+Also search the web for areas searched less than	Buscar na web também as áreas buscadas há menos de
+(otherwise they're skipped so you don't pay twice for the same thing)	(senão são puladas para não pagar duas vezes pela mesma coisa)
+Search now	Buscar agora
+Stop	Parar
+I already have a job posting: tailor my CV	Já tenho uma vaga: adaptar meu currículo
+Companies you follow	Empresas que você segue
+Europe	Europa
+Web search is included in your plan (each area uses 1 or 2 searches from your monthly quota). Job boards don't use quota.	A busca web está incluída no seu plano (cada área usa 1 ou 2 buscas da sua cota do mês). Os sites de vagas não gastam cota.
+Job boards are free.	Os sites de vagas são grátis.
+Web search with	Busca web com
+(free up to 1,000 searches a month; uses 1 or 2 per area) and	(grátis até 1.000 buscas por mês; usa 1 ou 2 por área) e
+only to read the results, which costs cents. If Tavily fails, the AI's search is used:	só para ler os resultados, o que custa centavos. Se o Tavily falhar, usa-se a busca da IA:
+Your own model reads the results for free.	Seu próprio modelo lê os resultados de graça.
+Your own model doesn't search the internet:	Seu próprio modelo não busca na internet:
+add a Tavily key (free) in My profile to search the web; meanwhile the job boards and the companies you follow are used.	adicione uma chave do Tavily (grátis) em Meu perfil para buscar na web; enquanto isso, são usados os sites de vagas e as empresas que você segue.
+On Gemini's free tier it costs nothing, but it has daily limits.	Na camada grátis do Gemini não tem custo, mas tem limites diários.
+Approximate cost: about	Custo aproximado: cerca de
+per full search (	por busca completa (
+areas).	áreas).
+Choose at least one area.	Escolha pelo menos uma área.
+Choose at least one source.	Escolha pelo menos uma fonte.
+Preparing a summary of your CV for the search…	Preparando um resumo do seu currículo para a busca…
+Remote from	Remoto a partir de
+Latin America	América Latina
+: job boards…	: sites de vagas…
+new jobs on job boards	vagas novas nos sites de vagas
+(no response:	(sem resposta:
+: web search skipped (already searched	: busca web pulada (já buscada há
+less than 1 hour	menos de 1 hora
+: searching the web with Tavily…	: buscando na web com o Tavily…
+: reading	: lendo
+Tavily results with AI…	resultados do Tavily com IA…
+new jobs on the web (Tavily)	vagas novas na web (Tavily)
+The AI's web search is used.	Usa-se a busca web da IA.
+: web search failed (	: a busca web falhou (
+: web search skipped: your own model doesn't search the internet. Add a Tavily key (free) in My profile to search the web.	: busca web pulada: seu próprio modelo não busca na internet. Adicione uma chave do Tavily (grátis) em Meu perfil para buscar na web.
+: searching the web with AI (may take 1 minute)…	: buscando na web com IA (pode levar 1 minuto)…
+new jobs on the web	vagas novas na web
+Checking the portals of	Conferindo os portais de
+companies you follow…	empresas que você segue…
+Companies you follow:	Empresas que você segue:
+new jobs in your areas	vagas novas nas suas áreas
+Skipped	Foram puladas
+repeated or already-seen jobs and	vagas repetidas ou já vistas e
+with excluded titles (no cost).	com títulos excluídos (sem custo).
+Evaluating	Avaliando
+jobs against your CV…	vagas em relação ao seu currículo…
+Evaluating jobs…	Avaliando vagas…
+jobs evaluated.	vagas avaliadas.
+No new jobs showed up. Try more areas, other work modes or come back in a few days.	Não apareceram vagas novas. Tente mais áreas, outras modalidades ou volte em alguns dias.
+Minimum match	Match mínimo
+Filter by role, company or place	Filtrar por cargo, empresa ou local
+Hide the ones not available for your location	Ocultar as que não são para a sua localização
+No jobs match these filters.	Nenhuma vaga com estes filtros.
+Not evaluated	Sem avaliar
+Estimated match with your CV	Match estimado com seu currículo
+Tailor CV	Adaptar currículo
+Not interested	Não me interessa
+Dismiss	Descartar
+· posted	· publicada
+CV generated	Currículo gerado
+View job	Ver vaga
+Tailor my CV	Adaptar meu currículo
+Location:	Localização:
+Remote restriction:	Restrição de remoto:
+Job posting link	Link da vaga
+Fetch the job text	Trazer o texto da vaga
+Works with most portals. If one won't let it be read (LinkedIn sometimes), copy and paste the text below.	Funciona com a maioria dos portais. Se algum não deixar ler (o LinkedIn às vezes), copie e cole o texto abaixo.
+Job posting text	Texto da vaga
+Paste the full job description here	Cole aqui a descrição completa da vaga
+Analyze my match	Analisar meu match
+view job	ver vaga
+— there's only a summary; fetch or paste the full posting for a better result	— só há um resumo; traga ou cole a vaga completa para um resultado melhor
+Enter a valid link (https://...).	Escreva um link válido (https://...).
+Reading the job posting from the link…	Lendo a vaga a partir do link…
+The page couldn't be read. Copy and paste the job text.	Não foi possível ler a página. Copie e cole o texto da vaga.
+✓ Job posting loaded.	✓ Vaga carregada.
+Couldn't read the page.	Não foi possível ler a página.
+Paste the full job text (it's too short).	Cole o texto completo da vaga (está curto demais).
+Analyzing as a recruiter would (30-60 seconds)…	Analisando como um recrutador faria (30-60 segundos)…
+⚠️ You may not be eligible:	⚠️ Talvez você não seja elegível:
+✓ Eligible from your location.	✓ Elegível a partir da sua localização.
+Match of your current CV:	Match do seu currículo atual:
+Required	Obrigatórios
+/50 · Preferred	/50 · Desejáveis
+/20 · Level	/20 · Nível
+/15 · Industry	/15 · Setor
+Missing keywords	Palavras-chave que faltam
+What a recruiter would see first	O que um recrutador veria primeiro
+Job requirements (	Requisitos da vaga (
+Deal-breaker requirements to check	Requisitos eliminatórios a revisar
+Suggestions to raise the match	Sugestões para aumentar o match
+CV language	Idioma do currículo
+By default, the language of the job posting.	Por padrão, o idioma da vaga.
+Maximum length	Tamanho máximo
+1 page	1 página
+2 pages	2 páginas
+3 pages	3 páginas
+Also generate a cover letter	Gerar também carta de apresentação

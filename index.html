@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self' blob:; connect-src http://localhost:* http://127.0.0.1:* https://openrouter.ai https://api.groq.com https://api.deepseek.com https://api.mistral.ai https://api.openai.com https://api.anthropic.com https://api.tavily.com https://generativelanguage.googleapis.com https://remotive.com https://jobicy.com https://www.arbeitnow.com https://www.getonbrd.com https://remoteok.com https://boards-api.greenhouse.io https://api.lever.co https://api.eu.lever.co https://api.ashbyhq.com https://api.smartrecruiters.com https://apply.workable.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com; img-src 'self' data: https://*.paddle.com; font-src 'self'; worker-src 'self' blob:; connect-src https://*.supabase.co https://api.baulashift.com https://*.workers.dev https://*.paddle.com http://localhost:* http://127.0.0.1:* https://openrouter.ai https://api.groq.com https://api.deepseek.com https://api.mistral.ai https://api.openai.com https://api.anthropic.com https://api.tavily.com https://generativelanguage.googleapis.com https://remotive.com https://jobicy.com https://www.arbeitnow.com https://www.getonbrd.com https://remoteok.com https://boards-api.greenhouse.io https://api.lever.co https://api.eu.lever.co https://api.ashbyhq.com https://api.smartrecruiters.com https://apply.workable.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>CV Match — encuentra empleo y adapta tu CV con IA</title>
   <meta name="description" content="Busca empleos remotos e internacionales que encajan con tu perfil y adapta tu CV a cada oferta sin inventar datos.">
   <link rel="icon" href="img/icono.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/app.css?v=202612070803">
+  <link rel="stylesheet" href="css/app.css?v=202612070937">
 </head>
 <body>
   <header class="barra">
@@ -21,14 +21,16 @@
       <a href="#/historial" data-vista="historial">Mis postulaciones</a>
       <a href="#/mejorar" data-vista="mejorar">Mejorar mi perfil</a>
       <a href="#/perfil" data-vista="perfil">Mi perfil</a>
+      <a href="#/plan" data-vista="plan" id="nav-plan" hidden>Mi plan</a>
     </nav>
     <div id="cuenta" class="cuenta"></div>
+    <select id="idioma-ui" class="idioma-ui" aria-label="Idioma / Language"></select>
   </header>
 
   <main id="app" class="contenido" aria-live="polite"></main>
 
   <footer class="pie">
-    <p>Tus datos se guardan solo en este navegador. Tu CV se envía únicamente a la IA que elijas (Claude, Gemini o tu propio modelo), con tu propia clave.</p>
+    <p id="pie-texto">Tus datos se guardan solo en este navegador. Tu CV se envía únicamente a la IA que elijas (Claude, Gemini o tu propio modelo), con tu propia clave.</p>
   </footer>
 
   <div id="aviso" class="aviso" role="status" hidden></div>
@@ -36,6 +38,6 @@
   <script src="vendor/pdf.min.js"></script>
   <script src="vendor/mammoth.browser.min.js"></script>
   <script src="vendor/docx.iife.js"></script>
-  <script type="module" src="js/app.js?v=202612070803"></script>
+  <script type="module" src="js/app.js?v=202612070937"></script>
 </body>
 </html>

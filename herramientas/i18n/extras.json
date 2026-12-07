@@ -1,0 +1,138 @@
+{
+ "Adaptar CV": [
+  "Tailor CV",
+  "Adaptar currículo"
+ ],
+ "Mis postulaciones": [
+  "My applications",
+  "Minhas candidaturas"
+ ],
+ "Gratis": [
+  "Free",
+  "Grátis"
+ ],
+ "Remoto": [
+  "Remote",
+  "Remoto"
+ ],
+ "remoto": [
+  "remote",
+  "remoto"
+ ],
+ "hibrido": [
+  "hybrid",
+  "híbrido"
+ ],
+ "híbrido": [
+  "hybrid",
+  "híbrido"
+ ],
+ "presencial": [
+  "on-site",
+  "presencial"
+ ],
+ "desconocido": [
+  "unknown",
+  "desconhecido"
+ ],
+ "aplicado": [
+  "applied",
+  "candidatado"
+ ],
+ "entrevista": [
+  "interview",
+  "entrevista"
+ ],
+ "oferta": [
+  "offer",
+  "oferta"
+ ],
+ "rechazado": [
+  "rejected",
+  "recusado"
+ ],
+ "descartado": [
+  "dismissed",
+  "descartado"
+ ],
+ "pendiente": [
+  "pending",
+  "pendente"
+ ],
+ "terminado": [
+  "finished",
+  "concluído"
+ ],
+ "si": [
+  "yes",
+  "sim"
+ ],
+ "parcial": [
+  "partial",
+  "parcial"
+ ],
+ "de": [
+  "of",
+  "de"
+ ],
+ "Idioma": [
+  "Language",
+  "Idioma"
+ ],
+ "Importante: en la": [
+  "Important: on the",
+  "Importante: na"
+ ],
+ "Cargado:": [
+  "Loaded:",
+  "Carregado:"
+ ],
+ "Puesto:": [
+  "Role:",
+  "Cargo:"
+ ],
+ "Empresa:": [
+  "Company:",
+  "Empresa:"
+ ],
+ "Modalidad:": [
+  "Work mode:",
+  "Modalidade:"
+ ],
+ "Salario:": [
+  "Salary:",
+  "Salário:"
+ ],
+ "Listo:": [
+  "Done:",
+  "Pronto:"
+ ],
+ "Listo: se trajo el perfil de": [
+  "Done: brought in the profile of",
+  "Pronto: foi trazido o perfil de"
+ ],
+ "Correo:": [
+  "Email:",
+  "E-mail:"
+ ],
+ "con": [
+  "with",
+  "com"
+ ],
+ "postulaciones": [
+  "applications",
+  "candidaturas"
+ ],
+ "Tu plan Pro termina:": [
+  "Your Pro plan ends:",
+  "Seu plano Pro termina em:"
+ ],
+ "Próxima renovación de tu plan Pro:": [
+  "Next renewal of your Pro plan:",
+  "Próxima renovação do seu plano Pro:"
+ ],
+ "Tu perfil se guarda cifrado con tu contraseña. Cuando la IA trabaja con tu CV usamos servicios que no entrenan con tus datos.": [
+  "Your profile is stored encrypted with your password. When the AI works with your CV we use services that don't train on your data.",
+  "Seu perfil fica salvo criptografado com sua senha. Quando a IA trabalha com seu currículo usamos serviços que não treinam com seus dados."
+ ]
+}

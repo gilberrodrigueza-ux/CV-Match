@@ -41,6 +41,8 @@ const ROTULOS = {
         habilidades: "Habilidades", certificaciones: "Certificaciones", educacion: "Educación", idiomas: "Idiomas" },
   en: { perfil: "Professional Summary", competencias: "Core Competencies", experiencia: "Professional Experience",
         habilidades: "Skills", certificaciones: "Certifications", educacion: "Education", idiomas: "Languages" },
+  pt: { perfil: "Resumo profissional", competencias: "Competências-chave", experiencia: "Experiência profissional",
+        habilidades: "Habilidades", certificaciones: "Certificações", educacion: "Formação acadêmica", idiomas: "Idiomas" },
 };
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

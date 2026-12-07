@@ -1,6 +1,12 @@
 // Llamadas a la IA directamente desde el navegador, con la clave del propio usuario.
 // Proveedores: Claude (Anthropic) y Gemini (Google). El proveedor se deduce del nombre del modelo.
 
+import * as S from "./servicio.js?v=202612070937";
+import { instruccionIdioma } from "./i18n.js?v=202612070937";
+
+/** true si la web corre como servicio (cuentas e IA incluida) y hay sesión iniciada. */
+export const modoServicio = () => S.activo() && !!S.sesion();
+
 const URL_CLAUDE = "https://api.anthropic.com/v1/messages";
 const URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -31,6 +37,7 @@ export const proveedorDe = modelo => modelo === "propio" ? "propio" : (modelo ||
 export const NOMBRE_PROVEEDOR = { claude: "Claude (Anthropic)", gemini: "Gemini (Google)", propio: "tu propio modelo" };
 
 export function tieneClave(perfil, proveedor) {
+  if (modoServicio()) return true;
   if (proveedor === "propio") return !!(perfil.propioUrl && perfil.propioModelo);
   return proveedor === "gemini" ? !!perfil.geminiKey : !!perfil.apiKey;
 }
@@ -42,7 +49,7 @@ export function modeloBarato(perfil, preferido) {
 }
 
 /** Proveedores que pueden buscar o leer páginas web por sí mismos (el propio modelo no). */
-export const puedeUsarWeb = modelo => proveedorDe(modelo) !== "propio";
+export const puedeUsarWeb = modelo => modoServicio() || proveedorDe(modelo) !== "propio";
 
 export class ErrorIA extends Error {
   constructor(msg, tipo) { super(msg); this.tipo = tipo; }
@@ -109,6 +116,9 @@ async function pedir(url, opciones, aError, senal) {
  * opciones: { perfil, modelo, sistema, mensaje, maxTokens, herramientas: ["busqueda"|"fetch"], alGastar, senal, json }
  */
 export async function llamar(o) {
+  // Las explicaciones al usuario salen en el idioma de la interfaz (el CV, en el de la oferta).
+  if (instruccionIdioma() && o.tarea !== "reparar_json") o = { ...o, sistema: (o.sistema || "") + instruccionIdioma() };
+  if (modoServicio()) return llamarServicio(o);
   const proveedor = proveedorDe(o.modelo);
   if (!tieneClave(o.perfil, proveedor)) {
     throw new ErrorIA(`Falta tu clave de ${NOMBRE_PROVEEDOR[proveedor]}. Agrégala en Mi perfil → Claves de IA, o elige modelos del otro proveedor.`, "clave");
@@ -120,6 +130,24 @@ export async function llamar(o) {
     + r.uso.busquedas * (PRECIO_BUSQUEDA[proveedor] || 0);
   if (o.alGastar) o.alGastar(r.costo, r.uso.busquedas);
   return r;
+}
+
+// En modo servicio el servidor elige el modelo según la tarea (gratis para datos públicos, de pago para el CV)
+// y lleva la cuenta del plan. El usuario no ve claves ni costos.
+const TIPO_ERROR_SERVICIO = { limite: "saldo", sesion: "clave", red: "red" };
+async function llamarServicio(o) {
+  if (!o.tarea) throw new ErrorIA("Falta el tipo de tarea para el servicio.", "otro");
+  try {
+    const d = await S.ia({ tarea: o.tarea, sistema: o.sistema || "", contexto: o.contexto || "", mensaje: o.mensaje, maxTokens: o.maxTokens || 4000, json: !!o.json });
+    if (o.alServicio) o.alServicio(d);
+    return { texto: d.texto || "", uso: { input_tokens: 0, output_tokens: 0, busquedas: 0 }, costo: 0, proveedor: d.proveedor, modelo: d.modelo };
+  } catch (e) {
+    if (e.name === "AbortError" || e instanceof ErrorIA) throw e;
+    const err = new ErrorIA(e.message, TIPO_ERROR_SERVICIO[e.codigo] || "otro");
+    err.codigo = e.codigo;
+    if (e.codigo === "limite") window.dispatchEvent(new CustomEvent("cvm-limite", { detail: e.message }));
+    throw err;
+  }
 }
 
 async function llamarClaude({ perfil, modelo, sistema, contexto, mensaje, maxTokens = 4000, herramientas, senal }) {
@@ -278,7 +306,7 @@ export async function llamarJSON(opciones) {
   if (json !== null) return { ...r, json };
   // Segundo intento: pedir que repare la salida, con el modelo barato del mismo proveedor.
   const r2 = await llamar({
-    ...opciones, herramientas: undefined, contexto: undefined, json: true,
+    ...opciones, herramientas: undefined, contexto: undefined, json: true, tarea: "reparar_json",
     sistema: "Conviertes texto a JSON válido. Respondes SOLO con el JSON.",
     mensaje: "Devuelve solo el JSON válido contenido en este texto, sin comentarios:\n\n" + r.texto.slice(0, 30000),
     modelo: proveedorDe(opciones.modelo) === "propio" ? "propio" : modeloBarato(opciones.perfil, proveedorDe(opciones.modelo)),

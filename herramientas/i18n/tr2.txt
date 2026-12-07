@@ -1,0 +1,369 @@
+Generate my tailored CV	Gerar meu currículo adaptado
+Before writing your CV: what your CV doesn't say	Antes de escrever seu currículo: o que seu currículo não diz
+Your tailored CV	Seu currículo adaptado
+Only answer what's true. What you confirm is used in this CV and saved for future jobs. You can leave blank whatever doesn't apply.	Responda só o que for verdade. O que você confirmar é usado neste currículo e fica salvo para as próximas vagas. Pode deixar em branco o que não se aplica.
+Detail (where, how long, with what result)	Detalhe (onde, quanto tempo, com que resultado)
+-	-
+Yes	Sim
+Partly / training only	Em parte / só formação
+No	Não
+Your CV already covers the main requirements.	Seu currículo já cobre os requisitos principais.
+Spanish	Espanhol
+English	Inglês
+Portuguese	Português
+Writing your CV (1-2 minutes)…	Escrevendo seu currículo (1-2 minutos)…
+The AI didn't return the CV. Try again.	A IA não devolveu o currículo. Tente de novo.
+Writing the letter…	Escrevendo a carta…
+to apply	a candidatar
+· status:	· status:
+This application comes from the desktop app. Its CV is saved as a file on your computer	Esta candidatura vem do app de desktop. O currículo dela está salvo como arquivo no seu computador
+· match	· match
+Go to the job	Ir para a vaga
+Your CV for	Seu currículo para
+Download Word	Baixar Word
+Print / save PDF	Imprimir / salvar PDF
+Review the CV before sending it. It's saved in “My applications”.	Revise o currículo antes de enviar. Ele fica salvo em “Minhas candidaturas”.
+Download letter (Word)	Baixar carta (Word)
+Copy letter	Copiar carta
+Not included because your CV and your answers don't back them up:	Não incluídas porque seu currículo e suas respostas não as comprovam:
+Cover letter	Carta de apresentação
+Letter copied.	Carta copiada.
+← My applications	← Minhas candidaturas
+My applications	Minhas candidaturas
+Role	Cargo
+Company	Empresa
+CV created	Currículo criado
+Status	Status
+Open the job	Abrir a vaga
+You haven't generated any CVs yet. Search for jobs or paste a job posting in	Você ainda não gerou currículos. Busque vagas ou cole uma vaga em
+Delete this application and its generated CV?	Apagar esta candidatura e o currículo gerado?
+in progress	em andamento
+Improve my profile	Melhorar meu perfil
+Two views: how a recruiter sees your CV today (strengths, weak points and how to fix them), and what the jobs you found ask for that you don't have yet. None of this changes your CV by itself: you decide what to fix and what to learn.	Dois olhares: como um recrutador vê seu currículo hoje (pontos fortes, pontos fracos e como corrigi-los) e o que as vagas que você encontrou pedem e você ainda não tem. Nada disso muda seu currículo sozinho: você decide o que corrigir e o que aprender.
+Your CV review	Diagnóstico do seu currículo
+What the jobs ask for that you don't have	O que as vagas pedem e você não tem
+gaps and Top 5	lacunas e Top 5
+Compares each relevant job (match of 40 or more, for your location) against your CV and your confirmed answers. Required skills weigh more, as do jobs you almost fit (match 60-85) and jobs you generated a CV for. What you already confirmed you master doesn't count.	Compara cada vaga relevante (match de 40 ou mais, para a sua localização) com seu currículo e suas respostas confirmadas. Pesam mais os requisitos obrigatórios, as vagas em que você quase se encaixa (match 60-85) e as vagas para as quais você gerou currículo. O que você já confirmou que domina não conta.
+Review again	Revisar de novo
+Review my CV	Revisar meu currículo
+Reviewed on	Revisado em
+A review costs a few cents with Claude Sonnet or is free on Gemini's free tier.	Uma revisão custa alguns centavos com o Claude Sonnet ou é grátis na camada grátis do Gemini.
+Update	Atualizar
+Calculate	Calcular
+relevant jobs,	vagas relevantes,
+not compared yet.	ainda sem comparar.
+First run a search or generate a CV.	Primeiro faça uma busca ou gere um currículo.
+All gaps (	Todas as lacunas (
+Required in jobs where your match is 60-85: closing it makes you a strong candidate	Obrigatória em vagas onde seu match é 60-85: fechá-la torna você um candidato forte
+jobs compared)	vagas comparadas)
+Skill	Habilidade
+Weight	Peso
+Jobs	Vagas
+Required in	Obrigatória em
+Decisive in	Decisiva em
+My study plan	Meu plano de estudo
+Track your progress. When you set	Marque seu progresso. Ao marcar
+with the real detail (course, certification, date), it's saved as a confirmed answer: it goes into your next CVs and you can recalculate the match of your jobs.	com o detalhe real (curso, certificação, data), fica salvo como resposta confirmada: entra nos seus próximos currículos e você pode recalcular o match das suas vagas.
+Save progress	Salvar progresso
+Real detail	Detalhe real
+E.g. 30-hour course on Coursera, finished March 2027	Ex. Curso de 30 h no Coursera, concluído em março de 2027
+Recalculate the match of my jobs	Recalcular o match das minhas vagas
+Your CV's competitiveness:	Competitividade do seu currículo:
+Strengths	Pontos fortes
+Quick wins	Melhorias rápidas
+Weak points and how to fix them	Pontos fracos e como corrigi-los
+To close it, learn:	Para fechá-lo, aprenda:
+· suggested certification:	· certificação sugerida:
+paid or subscription	pago ou por assinatura
+vendor, Udemy and Coursera courses for your weak points	cursos do fabricante, Udemy e Coursera para seus pontos fracos
+Search again	Buscar de novo
+Search	Buscar
+Market keywords that don't appear in your CV	Palavras-chave do mercado que não aparecem no seu currículo
+Add them only if you really have them. If you do, confirm them when tailoring a CV and they'll be saved.	Adicione só se você realmente as tiver. Se tiver, confirme ao adaptar um currículo e elas ficarão salvas.
+Searching courses for	Buscando cursos para
+skills (1-2 minutes)…	habilidades (1-2 minutos)…
+Couldn't search with AI. Use the “Search more on” links on each item.	Não foi possível buscar com IA. Use os links “Buscar mais em” de cada ponto.
+Top 5 skills worth learning	Top 5 habilidades que vale a pena aprender
+(updated on	(atualizado em
+jobs)	vagas)
+· appears in	· aparece em
+Suggested certification:	Certificação sugerida:
+Official vendor training	Oficial do fabricante
+Other	Outro
+official vendor training	formação oficial do fabricante
+Search more on:	Buscar mais em:
+Reviewing your CV as a recruiter would (30-60 seconds)…	Revisando seu currículo como um recrutador faria (30-60 segundos)…
+Comparing	Comparando
+Couldn't compare a group of jobs:	Não foi possível comparar um grupo de vagas:
+Comparing jobs against your CV…	Comparando vagas com seu currículo…
+jobs compared.	vagas comparadas.
+No gaps: you meet or confirmed everything your jobs ask for.	Sem lacunas: você cumpre ou confirmou tudo o que suas vagas pedem.
+No jobs to compare. Run a search or generate a CV.	Não há vagas para comparar. Faça uma busca ou gere um currículo.
+: weight	: peso
+, in	, em
+jobs, required in	vagas, obrigatória em
+, decisive in	, decisiva em
+Choosing your Top 5 and searching for courses…	Escolhendo seu Top 5 e buscando cursos…
+Course search wasn't available: building the Top 5 without it (with links to search for courses).	A busca de cursos não estava disponível: monto o Top 5 sem ela (com links para buscar cursos).
+Progress saved (	Progresso salvo (
+To mark it finished, write the real detail:	Para marcar como concluído, escreva o detalhe real:
+Recalculating the match…	Recalculando o match…
+jobs recalculated. See them in “Search jobs”.	vagas recalculadas. Veja em “Buscar vagas”.
+The email link expired or was already used. Request a new one.	O link do e-mail expirou ou já foi usado. Peça um novo.
+Couldn't use the email link:	Não foi possível usar o link do e-mail:
+1. Create your account	1. Crie sua conta
+Free. AI is included: no keys or card needed. The free plan covers	Grátis. A IA vem incluída: sem chaves nem cartão. O plano grátis dá para
+tailored CVs and	currículos adaptados e
+web searches a month.	buscas web por mês.
+Search for jobs on the web and on remote job boards, and generate a Word or PDF CV for each application. With Pro (	Busque vagas na web e em sites de vagas remotas, e gere um currículo em Word ou PDF para cada candidatura. Com o Pro (
+) you get	) você tem
+CVs a month.	currículos por mês.
+Your profile (CV, answers and applications) is encrypted in your browser with your password before it's saved: not even we can read it. When the AI works with your CV we use paid services that don't train on your data. That's why, if you forget your password, you need your recovery code.	Seu perfil (currículo, respostas e candidaturas) é criptografado no seu navegador com sua senha antes de ser salvo: nem nós conseguimos lê-lo. Quando a IA trabalha com seu currículo usamos serviços pagos que não treinam com seus dados. Por isso, se esquecer a senha, você precisa do seu código de recuperação.
+Prefer to use your own AI keys and keep everything only in this browser?	Prefere usar suas próprias chaves de IA e guardar tudo só neste navegador?
+Use without an account	Usar sem conta
+Welcome back	Olá de novo
+You're signed in as	Você está conectado como
+Continue	Continuar
+Sign out	Sair
+Your profile is encrypted with your password, so to open it with a new one you need the	Seu perfil está criptografado com sua senha, então para abri-lo com uma nova você precisa do
+recovery code	código de recuperação
+you saved when you created the account.	que você guardou ao criar a conta.
+Save new password	Salvar nova senha
+I lost the code too	Perdi o código também
+Recovery code	Código de recuperação
+At least 10 characters.	Mínimo de 10 caracteres.
+First time?	Primeira vez?
+Create a free account	Criar uma conta grátis
+Create account	Criar conta
+I accept the	Aceito os
+terms	termos
+and the	e a
+privacy policy	política de privacidade
+I already have an account	Já tenho conta
+Your email is confirmed. Enter your password to sign in.	Seu e-mail foi confirmado. Digite sua senha para entrar.
+At least 10 characters. Your profile is encrypted with it.	Mínimo de 10 caracteres. Seu perfil é criptografado com ela.
+The password must be at least 10 characters long.	A senha deve ter pelo menos 10 caracteres.
+Opening your profile with the code…	Abrindo seu perfil com o código…
+Done: you can now sign in with your new password.	Pronto: agora você pode entrar com sua nova senha.
+First enter the new password (at least 10 characters) in both fields.	Primeiro escreva a nova senha (mínimo de 10 caracteres) nos dois campos.
+Without the code there's no way to open your saved profile: it's encrypted with your previous password. If you continue, your account and plan are kept, but your profile (CV, answers and applications) starts from scratch. Continue?	Sem o código não há como abrir seu perfil salvo: ele está criptografado com sua senha anterior. Se continuar, sua conta e seu plano são mantidos, mas seu perfil (currículo, respostas e candidaturas) começa do zero. Continuar?
+Enter your email and your password.	Escreva seu e-mail e sua senha.
+Signing in…	Entrando…
+Enter your email and tap “I forgot my password” again.	Escreva seu e-mail e toque de novo em “Esqueci minha senha”.
+If there's an account with	Se houver uma conta com
+, you'll get an email with a link. Open it in this browser and have your recovery code at hand.	, você receberá um e-mail com um link. Abra-o neste navegador e tenha à mão seu código de recuperação.
+Enter a valid email.	Escreva um e-mail válido.
+To create the account, accept the terms and the privacy policy.	Para criar a conta, aceite os termos e a política de privacidade.
+Creating your account…	Criando sua conta…
+We sent an email to	Enviamos um e-mail para
+. Open the link to confirm your account and then sign in here with your password.	. Abra o link para confirmar sua conta e depois entre aqui com sua senha.
+Save your recovery code	Guarde seu código de recuperação
+Your profile is encrypted with your password and we don't know it. If you forget it, this code is the	Seu perfil é criptografado com sua senha e nós não a conhecemos. Se você esquecer, este código é a
+only	única
+way to recover your profile. Keep it in your password manager or print it. We won't show it again.	forma de recuperar seu perfil. Guarde-o no seu gerenciador de senhas ou imprima. Não vamos mostrá-lo de novo.
+Copy	Copiar
+Download as a file	Baixar como arquivo
+I've saved my code somewhere safe.	Já guardei meu código em um lugar seguro.
+Were you already using CV Match without an account?	Você já usava o CV Match sem conta?
+You can bring your exported profile (.json file) and pick up where you left off. Your AI keys aren't copied: with an account you don't need them.	Você pode trazer seu perfil exportado (arquivo .json) e continuar de onde parou. Suas chaves de IA não são copiadas: com a conta elas não são necessárias.
+Bring a backup	Trazer um backup
+Code copied.	Código copiado.
+Couldn't copy: select it and copy it by hand.	Não foi possível copiar: selecione e copie manualmente.
+-	-
+Code:	Código:
+Keep it somewhere safe. You need it if you forget your password.	Guarde em lugar seguro. Você precisa dele se esquecer a senha.
+applications.	candidaturas.
+your backup	seu backup
+Your account	Sua conta
+. Plan:	. Plano:
+. Your profile is stored encrypted with your password.	. Seu perfil fica salvo criptografado com sua senha.
+Generate a new recovery code	Gerar um novo código de recuperação
+Backup and data	Backup e dados
+Delete my account	Excluir minha conta
+Changing…	Alterando…
+Password changed. Your recovery code still works.	Senha alterada. Seu código de recuperação continua valendo.
+Generate a new code? The previous one will stop working.	Gerar um código novo? O anterior deixará de funcionar.
+The backup downloads UNENCRYPTED (it contains your CV and your answers). Keep it somewhere safe. Continue?	O backup é baixado SEM criptografia (contém seu currículo e suas respostas). Guarde em lugar seguro. Continuar?
+Delete your account	Excluir sua conta
+? Your profile, CV, answers and applications will be deleted. This can't be undone.	? Seu perfil, currículo, respostas e candidaturas serão apagados. Não é possível desfazer.
+To confirm, type your email:	Para confirmar, escreva seu e-mail:
+The email doesn't match: the account wasn't deleted.	O e-mail não confere: a conta não foi excluída.
+Your account was deleted.	Sua conta foi excluída.
+Loading your usage…	Carregando seu uso…
+Couldn't load your plan. Check your connection and try again.	Não foi possível carregar seu plano. Verifique sua conexão e tente de novo.
+Tailored CVs	Currículos adaptados
+Job and CV analyses	Análises de vagas e do seu currículo
+Web searches	Buscas web
+Total AI requests	Consultas de IA no total
+My plan:	Meu plano:
+Usage for	Uso de
+Usage resets on the first day of each month.	O uso é zerado no primeiro dia de cada mês.
+Free	Grátis
+The last renewal couldn't be charged. Update your payment method so you don't lose Pro.	Não foi possível cobrar a última renovação. Atualize sua forma de pagamento para não perder o Pro.
+Your Pro plan	Seu plano Pro
+renews	é renovado
+Payments processed by Paddle. Invoices are sent to your email.	Pagamentos processados pela Paddle. As faturas chegam por e-mail.
+Change payment method	Alterar forma de pagamento
+Cancel subscription	Cancelar a assinatura
+Upgrade to Pro	Mude para o Pro
+Pro ·	Pro ·
+Tailored CVs per month	Currículos adaptados por mês
+Web searches per month	Buscas web por mês
+Model that writes your CV	Modelo que escreve seu currículo
+Fast	Rápido
+The highest quality	O de melhor qualidade
+Upgrade me to Pro	Quero o Pro
+Secure payment with Paddle (card or PayPal, depending on your country). Cancel anytime.	Pagamento seguro com a Paddle (cartão ou PayPal, conforme o país). Cancele quando quiser.
+Payments aren't enabled yet.	Os pagamentos ainda não estão habilitados.
+Payment received! Activating your Pro plan…	Pagamento recebido! Ativando seu plano Pro…
+You now have Pro.	Agora você tem o Pro.
+Couldn't save your profile to the cloud (	Não foi possível salvar seu perfil na nuvem (
+). It will retry with the next change.	). Vamos tentar de novo na próxima alteração.
+Technology	Tecnologia
+Cloud, infrastructure, development, data, cybersecurity, support, product.	Cloud, infraestrutura, desenvolvimento, dados, cibersegurança, suporte, produto.
+Cloud and infrastructure	Cloud e infraestrutura
+DevOps and SRE	DevOps e SRE
+Software development	Desenvolvimento de software
+Data and AI	Dados e IA
+Cybersecurity	Cibersegurança
+Networks and telecom	Redes e telecomunicações
+IT support and operations	Suporte e operações de TI
+Architecture and presales	Arquitetura e pré-vendas
+IT product and project management	Produto e gestão de projetos de TI
+QA and testing	QA e testes
+Electrical engineering and facilities	Engenharia elétrica e facilities
+Facility management, electrical engineering, maintenance, MEP, energy, data centers.	Facility management, engenharia elétrica, manutenção, MEP, energia, data centers.
+Facilities engineering	Engenharia de facilities
+Electrical engineering	Engenharia elétrica
+Maintenance and reliability	Manutenção e confiabilidade
+HVAC and MEP	HVAC e MEP
+Energy and sustainability	Energia e sustentabilidade
+Projects and construction	Projetos e construção
+Electrical and MEP design (remote)	Projeto elétrico e MEP (remoto)
+Automation and controls (BMS/SCADA)	Automação e controles (BMS/SCADA)
+Health, safety and environment (EHS)	Saúde, segurança e meio ambiente (EHS)
+Finance and accounting	Finanças e contabilidade
+Accounting, financial analysis, FP&A, audit, treasury, tax.	Contabilidade, análise financeira, FP&A, auditoria, tesouraria, impostos.
+Accounting	Contabilidade
+Financial analysis and FP&A	Análise financeira e FP&A
+Accounts payable and receivable	Contas a pagar e a receber
+Audit and internal control	Auditoria e controle interno
+Treasury and tax	Tesouraria e impostos
+Marketing and communications	Marketing e comunicação
+Digital marketing, content, social media, design, communications.	Marketing digital, conteúdo, redes sociais, design, comunicação.
+Digital marketing	Marketing digital
+Content and copywriting	Conteúdo e redação
+Social media and community	Redes sociais e comunidade
+Graphic design and UX/UI	Design gráfico e UX/UI
+Communications and public relations	Comunicação e relações públicas
+Sales and customer service	Vendas e atendimento ao cliente
+B2B/B2C sales, account management, customer success, customer service.	Vendas B2B/B2C, gestão de contas, customer success, atendimento ao cliente.
+B2B sales	Vendas B2B
+Account management and customer success	Gestão de contas e customer success
+Customer service	Atendimento ao cliente
+Human resources	Recursos humanos
+Recruiting, people operations, payroll, training.	Recrutamento, people operations, folha de pagamento, treinamento.
+Recruiting and talent acquisition	Recrutamento e talent acquisition
+HR generalist and business partner	RH generalista e business partner
+Payroll and compensation	Folha de pagamento e remuneração
+Training and development	Treinamento e desenvolvimento
+Operations, logistics and projects	Operações, logística e projetos
+Supply chain, purchasing, logistics, project management, continuous improvement.	Cadeia de suprimentos, compras, logística, gestão de projetos, melhoria contínua.
+Supply chain and planning	Cadeia de suprimentos e planejamento
+Purchasing and sourcing	Compras e suprimentos
+Logistics	Logística
+Project management	Gestão de projetos
+Continuous improvement and quality	Melhoria contínua e qualidade
+Remote from any country	Remoto de qualquer país
+Companies hiring remotely worldwide.	Empresas que contratam remoto no mundo todo.
+Remote in my region	Remoto na minha região
+Remote open to your region (for example LATAM or Europe).	Remoto aberto à sua região (por exemplo LATAM ou Europa).
+In my country	No meu país
+On-site, hybrid or remote in the country where you live.	Presencial, híbrido ou remoto no país onde você mora.
+In other countries (relocation)	Em outros países (mudança)
+On-site roles in the countries you specify.	Vagas presenciais nos países que você indicar.
+North America	América do Norte
+Asia-Pacific	Ásia-Pacífico
+Africa and Middle East	África e Oriente Médio
+Claude Haiku 5.5 — fast and very cheap	Claude Haiku 5.5 — rápido e muito barato
+Claude Sonnet 5.5 — better quality (recommended for CVs)	Claude Sonnet 5.5 — melhor qualidade (recomendado para currículos)
+-	-
+Claude Opus 5.5 — top quality, more expensive	Claude Opus 5.5 — qualidade máxima, mais caro
+Gemini Flash-Lite — Google's cheapest	Gemini Flash-Lite — o mais barato do Google
+Gemini Flash — fast, with a free tier	Gemini Flash — rápido, com camada grátis
+Gemini Pro — Google's best quality (paid)	Gemini Pro — melhor qualidade do Google (pago)
+My own model (Ollama, LM Studio, OpenRouter, Groq…)	Meu próprio modelo (Ollama, LM Studio, OpenRouter, Groq…)
+Your Anthropic API key isn't valid or was revoked. Check it in your profile.	Sua API key da Anthropic não é válida ou foi revogada. Confira no seu perfil.
+Your Anthropic API key doesn't have permission for this operation.	Sua API key da Anthropic não tem permissão para esta operação.
+Your Anthropic account has no credit. Top up at console.anthropic.com → Billing.	Sua conta da Anthropic está sem saldo. Recarregue em console.anthropic.com → Billing.
+Web search isn't enabled on your Anthropic account. Turn it on at console.anthropic.com or use Gemini to search.	A busca web não está habilitada na sua conta da Anthropic. Ative em console.anthropic.com ou use o Gemini para buscar.
+Anthropic usage limit reached. Wait a minute and try again.	Limite de uso da Anthropic atingido. Espere um minuto e tente de novo.
+The Anthropic API isn't responding right now. Try again in a few minutes.	A API da Anthropic não está respondendo agora. Tente de novo em alguns minutos.
+Anthropic error (	Erro da Anthropic (
+Your Google (Gemini) key isn't valid. Check it in your profile.	Sua chave do Google (Gemini) não é válida. Confira no seu perfil.
+Your Google key doesn't have permission for this operation.	Sua chave do Google não tem permissão para esta operação.
+That Gemini model isn't available for your key. Choose another in My profile → Where to search → AI models.	Esse modelo do Gemini não está disponível para sua chave. Escolha outro em Meu perfil → Onde buscar → Modelos de IA.
+You hit Gemini's usage limit (on the free tier it's per minute and per day). Wait a bit or turn on billing at aistudio.google.com.	Você atingiu o limite de uso do Gemini (na camada grátis é por minuto e por dia). Espere um pouco ou ative o faturamento em aistudio.google.com.
+The Google API isn't responding right now. Try again in a few minutes.	A API do Google não está respondendo agora. Tente de novo em alguns minutos.
+Google error (	Erro do Google (
+No connection to the AI. Check your internet.	Sem conexão com a IA. Verifique sua internet.
+Your key is missing for	Falta sua chave de
+. Add it in My profile → AI keys, or choose the other provider's models.	. Adicione em Meu perfil → Chaves de IA, ou escolha modelos do outro provedor.
+Claude couldn't process this request.	O Claude não conseguiu processar esta solicitação.
+-	-
+Gemini blocked this request (	O Gemini bloqueou esta solicitação (
+Gemini couldn't complete the response (	O Gemini não conseguiu completar a resposta (
+). Try again or use Claude.	). Tente de novo ou use o Claude.
+Couldn't connect to	Não foi possível conectar a
+. If it's Ollama or LM Studio, check that it's open and allows connections from this page (see My profile → AI keys).	. Se for Ollama ou LM Studio, confira se está aberto e se permite conexões desta página (veja Meu perfil → Chaves de IA).
+Your own model rejected the key. Check it in My profile → AI keys.	Seu próprio modelo recusou a chave. Confira em Meu perfil → Chaves de IA.
+The model or address wasn't found (	O modelo ou o endereço não foi encontrado (
+). Check the model name and that the address ends in /v1.	). Confira o nome do modelo e se o endereço termina em /v1.
+Your own model got too many requests. Wait a bit.	Seu próprio modelo recebeu solicitações demais. Espere um pouco.
+Your own model's error (	Erro do seu próprio modelo (
+Your own model can't search or open web pages. To find jobs use Tavily or the job boards; for a single job, paste its text.	Seu próprio modelo não pode buscar nem abrir páginas web. Para buscar vagas use o Tavily ou os sites de vagas; para uma vaga, cole o texto dela.
+The AI's response wasn't in the expected format. Try again.	A resposta da IA não veio no formato esperado. Tente de novo.
+No connection to the service. Check your internet.	Sem conexão com o serviço. Verifique sua internet.
+Incorrect email or password.	E-mail ou senha incorretos.
+Confirm your email: we sent you a link when you signed up.	Confirme seu e-mail: enviamos um link quando você se cadastrou.
+An account with that email already exists. Sign in or recover your password.	Já existe uma conta com esse e-mail. Entre ou recupere sua senha.
+Too many attempts. Wait a few minutes.	Tentativas demais. Espere alguns minutos.
+Account service error (	Erro do serviço de contas (
+Sign in.	Entre na sua conta.
+Your session expired. Sign in again.	Sua sessão expirou. Entre de novo.
+Couldn't	Não foi possível
+your profile (	seu perfil (
+No connection to the CV Match service.	Sem conexão com o serviço do CV Match.
+Service error (	Erro do serviço (
+-	-
+Couldn't open the payment. Check your connection or disable the ad blocker for this site.	Não foi possível abrir o pagamento. Verifique sua conexão ou desative o bloqueador de anúncios para este site.
+Your Tavily key isn't valid. Check it in My profile → Keys.	Sua chave do Tavily não é válida. Confira em Meu perfil → Chaves.
+Your Tavily plan's searches ran out this month.	As buscas do seu plano do Tavily acabaram este mês.
+Tavily got too many searches in a row. Wait a minute.	O Tavily recebeu buscas demais seguidas. Espere um minuto.
+Tavily error (	Erro do Tavily (
+No connection to Tavily.	Sem conexão com o Tavily.
+-	-
+tech LATAM	tech LATAM
+remote, mostly Europe	remoto, sobretudo Europa
+a month	por mês
+a year	por ano
+no response	sem resposta
+Couldn't save: the browser storage is full. Delete old applications or jobs, or export and delete profiles you don't use.	Não foi possível salvar: o armazenamento do navegador está cheio. Apague candidaturas ou vagas antigas, ou exporte e exclua perfis que não usa.
+-	-
+-	-
+-	-
+-	-
+The file isn't a CV Match backup.	O arquivo não é um backup do CV Match.
+This backup has a password: enter it to import.	Este backup tem senha: digite-a para importar.
+The old .doc format can't be read. Save it as .docx or PDF from Word.	O formato .doc antigo não pode ser lido. Salve como .docx ou PDF no Word.
+Unsupported format. Use PDF, Word (.docx) or text.	Formato não suportado. Use PDF, Word (.docx) ou texto.
+-	-
+-	-
+-	-
+-	-
+-	-
+-	-
+The browser blocked the window. Allow pop-ups for this site.	O navegador bloqueou a janela. Permita pop-ups para este site.
+CV Match, home	CV Match, início
+Your data is stored only in this browser. Your CV is sent only to the AI you choose (Claude, Gemini or your own model), with your own key.	Seus dados ficam só neste navegador. Seu currículo é enviado apenas à IA que você escolher (Claude, Gemini ou seu próprio modelo), com sua própria chave.
+CV Match — find a job and tailor your CV with AI	CV Match — encontre emprego e adapte seu currículo com IA

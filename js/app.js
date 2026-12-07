@@ -1,10 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070803";
-import * as A from "./almacen.js?v=202612070803";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612070803";
-import * as P from "./prompts.js?v=202612070803";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070803";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070803";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070803";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070937";
+import * as A from "./almacen.js?v=202612070937";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612070937";
+import * as S from "./servicio.js?v=202612070937";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612070937";
+import * as P from "./prompts.js?v=202612070937";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070937";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070937";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070937";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,7 +14,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const urlSegura = u => /^https?:\/\//i.test(u || "") ? u : "";
 const dinero = n => "US$" + (n || 0).toFixed(n < 1 ? 3 : 2);
-const fecha = iso => iso ? new Date(iso).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) : "";
+const fecha = iso => iso ? new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "";
 const app = $("#app");
 
 let perfil = null;     // perfil activo (objeto completo)
@@ -44,24 +46,29 @@ function textoHechos() {
 function manejarError(e) {
   if (e && e.name === "AbortError") { aviso("Operación cancelada.", "info"); return; }
   console.error(e);
+  if (e && e.codigo === "limite") { aviso(e.message + " Mira tu uso en «Mi plan».", "error"); return; }
+  if (e && e.codigo === "sesion") { aviso(e.message, "error"); salirCuenta(); return; }
   aviso(e instanceof ErrorIA ? e.message : "Ocurrió un error: " + (e.message || e), "error");
 }
 
 // ---------------------------------------------------------------- enrutador
-const VISTAS = { inicio: vistaInicio, asistente: vistaAsistente, buscar: vistaBuscar, adaptar: vistaAdaptar, historial: vistaHistorial, perfil: vistaPerfil, mejorar: vistaMejorar };
+const VISTAS = { inicio: vistaInicio, asistente: vistaAsistente, buscar: vistaBuscar, adaptar: vistaAdaptar, historial: vistaHistorial, perfil: vistaPerfil, mejorar: vistaMejorar, plan: vistaPlan };
 
 function ir(ruta) { location.hash = "#/" + ruta; }
 
 function enrutar() {
   if (ocupado && cancelador) { cancelador.abort(); }
   const [vista, param] = location.hash.replace(/^#\/?/, "").split("/");
-  const id = A.perfilActivo();
+  // En modo servicio solo cuenta el perfil de la cuenta (los perfiles locales quedan guardados para el modo sin cuenta).
+  const id = S.activo() && A.perfilActivo() !== A.ID_NUBE ? null : A.perfilActivo();
   perfil = id ? A.cargarPerfil(id) : null;
   if (id && !perfil) A.cerrarPerfil();
-  let v = vista || (perfil ? "buscar" : "inicio");
+  let v = VISTAS[vista] ? vista : (perfil ? "buscar" : "inicio");
   if (!perfil && v !== "inicio" && v !== "asistente") v = "inicio";
   if (perfil && !perfil.cvTexto && v !== "asistente" && v !== "inicio") v = "asistente";
+  if (v === "plan" && !modoServicio()) v = "buscar";
   $("#nav").hidden = !perfil || v === "asistente";
+  $("#nav-plan").hidden = !modoServicio();
   $$("#nav a").forEach(a => a.classList.toggle("activo", a.dataset.vista === v));
   pintarCuenta();
   window.scrollTo(0, 0);
@@ -72,6 +79,13 @@ window.addEventListener("hashchange", enrutar);
 function pintarCuenta() {
   const c = $("#cuenta");
   if (!perfil) { c.innerHTML = ""; return; }
+  if (perfil.id === A.ID_NUBE) {
+    const pro = cuentaCache && cuentaCache.plan === "pro";
+    c.innerHTML = `<a class="gasto" href="#/plan" title="Tu plan y tu uso de este mes">${pro ? "Pro" : "Plan gratis"}</a>
+      <button class="boton-perfil" id="cambiar-perfil" title="Cerrar sesión">${esc((S.usuario() || {}).email || perfil.alias || "Mi cuenta")} · Salir</button>`;
+    $("#cambiar-perfil").onclick = () => salirCuenta();
+    return;
+  }
   c.innerHTML = `<span class="gasto" title="Gasto estimado en la IA con este perfil (Claude y Gemini)">${dinero(perfil.gasto.usd)}</span>
     <button class="boton-perfil" id="cambiar-perfil" title="${A.estaProtegido(perfil.id) ? "Cerrar sesión (se pedirá la contraseña para volver a entrar)" : "Cambiar de perfil"}">${A.estaProtegido(perfil.id) ? "🔒 " : ""}${esc(perfil.alias || perfil.nombre || "Perfil")} · Salir</button>`;
   $("#cambiar-perfil").onclick = () => { A.bloquear(perfil.id); A.cerrarPerfil(); ir("inicio"); };
@@ -79,6 +93,7 @@ function pintarCuenta() {
 
 // ---------------------------------------------------------------- inicio
 function vistaInicio() {
+  if (S.activo()) return vistaInicioServicio();
   const perfiles = A.listarPerfiles();
   app.innerHTML = `
   <section class="portada">
@@ -116,11 +131,13 @@ function vistaInicio() {
     <div><h3>2. Tu CV y tus áreas</h3><p>Subes tu CV en PDF o Word y eliges las áreas de trabajo y los países o modalidades que te interesan.</p></div>
     <div><h3>3. Buscar y adaptar</h3><p>Buscas ofertas en la web y en bolsas de empleo remoto, y generas un CV en Word o PDF para cada postulación.</p></div>
   </section>
+  ${S.configurado() ? `<p class="nota"><button class="mini" id="volver-cuenta">Volver a entrar con una cuenta de CV Match</button></p>` : ""}
   <section class="nota-privacidad">
     <h3>Privacidad</h3>
-    <p>No hay cuentas ni servidor: tus perfiles, tu CV y tus claves se guardan solo en este navegador. Si usas una computadora compartida, protege tu perfil con usuario y contraseña: así tus datos y claves quedan cifrados. Para usar tu perfil en otra computadora, expórtalo desde «Mi perfil» e impórtalo allá.</p>
+    <p>En este modo no hay cuentas ni servidor: tus perfiles, tu CV y tus claves se guardan solo en este navegador. Si usas una computadora compartida, protege tu perfil con usuario y contraseña: así tus datos y claves quedan cifrados. Para usar tu perfil en otra computadora, expórtalo desde «Mi perfil» e impórtalo allá.</p>
   </section>`;
   let elegido = null;
+  if ($("#volver-cuenta")) $("#volver-cuenta").onclick = () => { S.elegirModoLocal(false); A.cerrarPerfil(); location.reload(); };
   const entrar = id => { A.activarPerfil(id); ir("buscar"); };
   $$(".perfil-item").forEach(b => b.onclick = () => {
     const id = b.dataset.id;
@@ -178,11 +195,13 @@ function vistaInicio() {
 
 // ---------------------------------------------------------------- asistente (crear y editar perfil)
 const PASOS = ["Claves de IA", "Tu CV", "Tus datos", "Áreas de trabajo", "Dónde buscar"];
+const nombrePaso = (n, i) => i === 0 && modoServicio() ? "Tu plan" : n;
 
 function vistaAsistente() {
-  const editando = !!perfil;
-  const b = editando ? structuredClone(perfil) : A.perfilVacio();
-  pintarAsistente(b, 0, editando);
+  // Una cuenta nueva ya tiene perfil (vacío): se trata como creación hasta que tenga CV.
+  const editando = !!perfil && (perfil.id !== A.ID_NUBE || !!perfil.cvTexto);
+  const b = perfil ? structuredClone(perfil) : A.perfilVacio();
+  pintarAsistente(b, perfil && perfil.id === A.ID_NUBE && !editando ? 1 : 0, editando);
 }
 
 function vistaPerfil() { pintarAsistente(structuredClone(perfil), 0, true); }
@@ -193,7 +212,7 @@ function pintarAsistente(b, paso, editando) {
     <div class="asistente-cab">
       <h1>${editando ? "Mi perfil" : "Crear perfil"}</h1>
       <ol class="pasos">${PASOS.map((n, i) => `<li class="${i === paso ? "actual" : i < paso ? "hecho" : ""}">
-        <button data-paso="${i}" ${!editando && i > paso ? "disabled" : ""}>${i + 1}. ${n}</button></li>`).join("")}</ol>
+        <button data-paso="${i}" ${!editando && i > paso ? "disabled" : ""}>${i + 1}. ${nombrePaso(n, i)}</button></li>`).join("")}</ol>
     </div>
     <div id="paso-cuerpo"></div>
     <div class="acciones asistente-pie">
@@ -204,7 +223,7 @@ function pintarAsistente(b, paso, editando) {
         : (editando ? "" : `<button class="primario" id="terminar">Guardar y empezar</button>`)}
     </div>
   </section>
-  ${editando ? seccionCuenta() : ""}`;
+  ${editando ? (b.id === A.ID_NUBE ? seccionCuentaNube() : seccionCuenta()) : ""}`;
 
   const cuerpo = $("#paso-cuerpo");
   [pasoClave, pasoCV, pasoDatos, pasoAreas, pasoDonde][paso](cuerpo, b);
@@ -216,7 +235,7 @@ function pintarAsistente(b, paso, editando) {
   };
   $$(".pasos button").forEach(x => x.onclick = () => { if (editando || validar()) pintarAsistente(b, +x.dataset.paso, editando); });
   if ($("#atras")) $("#atras").onclick = () => pintarAsistente(b, paso - 1, editando);
-  if ($("#cancelar")) $("#cancelar").onclick = () => ir("inicio");
+  if ($("#cancelar")) $("#cancelar").onclick = () => b.id === A.ID_NUBE ? salirCuenta() : ir("inicio");
   if ($("#siguiente")) $("#siguiente").onclick = () => { if (validar()) pintarAsistente(b, paso + 1, editando); };
   const finalizar = async () => {
     for (let i = 0; i < PASOS.length; i++) {
@@ -238,10 +257,11 @@ function pintarAsistente(b, paso, editando) {
   };
   if ($("#terminar")) $("#terminar").onclick = finalizar;
   if ($("#guardar-todo")) $("#guardar-todo").onclick = finalizar;
-  if (editando) conectarCuenta();
+  if (editando) (b.id === A.ID_NUBE ? conectarCuentaNube : conectarCuenta)();
 }
 
 function validarPaso(paso, b) {
+  if (paso === 0 && modoServicio()) return "";
   if (paso === 0 && !b.apiKey && !b.geminiKey && !tieneClave(b, "propio")) return "Configura al menos una IA: la clave de Anthropic (Claude), la de Google (Gemini) o tu propio modelo.";
   if (paso === 0 && b.apiKey && !/^sk-ant-/.test(b.apiKey)) return "La clave de Anthropic debe empezar con sk-ant-.";
   if (paso === 0 && b.geminiKey && b.geminiKey.length < 30) return "La clave de Google parece incompleta.";
@@ -251,7 +271,7 @@ function validarPaso(paso, b) {
   if (paso === 2 && !(b.pais || "").trim()) return "Indica el país donde vives: se usa para saber a qué ofertas puedes aplicar.";
   if (paso === 2 && b._contrasena && b._contrasena.length < 8) return "La contraseña debe tener al menos 8 caracteres.";
   if (paso === 2 && (b._contrasena || "") !== (b._contrasena2 || "")) return "Las contraseñas no coinciden.";
-  if (paso === 2 && b.alias && A.listarPerfiles().some(x => x.id !== b.id && (x.alias || "").toLowerCase() === b.alias.trim().toLowerCase())) return "Ya existe un perfil con ese usuario en este navegador. Elige otro.";
+  if (paso === 2 && b.alias && b.id !== A.ID_NUBE && A.listarPerfiles().some(x => x.id !== b.id && (x.alias || "").toLowerCase() === b.alias.trim().toLowerCase())) return "Ya existe un perfil con ese usuario en este navegador. Elige otro.";
   if (paso === 3 && !(b.areas.length || b.areasPropias.length)) return "Elige al menos un área de trabajo.";
   if (paso === 4 && !(b.modalidades || []).length) return "Elige al menos una modalidad.";
   return "";
@@ -264,6 +284,15 @@ function campoTexto(id, rotulo, valor, o = {}) {
 }
 
 function pasoClave(c, b) {
+  if (modoServicio()) {
+    c.innerHTML = `
+    <h2>Tu plan</h2>
+    <p>Con tu cuenta, la IA ya viene incluida: no necesitas claves ni pagar por uso. CV Match usa servicios gratuitos para leer ofertas públicas
+      y modelos de pago que <strong>no entrenan con tus datos</strong> para todo lo que lleva tu CV.</p>
+    <p>${cuentaCache && cuentaCache.plan === "pro" ? "Tienes el plan <strong>Pro</strong>." : `Estás en el plan <strong>gratis</strong>. Cuando quieras más CVs adaptados y análisis al mes, pásate a Pro (${esc(S.SERVICIO.precioProTexto)}).`}
+      Mira tu uso en <a href="#/plan">Mi plan</a>.</p>`;
+    return;
+  }
   c.innerHTML = `
     <h2>Tus claves de IA</h2>
     <p>CV Match funciona con <strong>tu propia clave</strong> de Claude o de Gemini, o con <strong>tu propio modelo</strong> (gratis, por ejemplo Ollama en tu PC). Así pagas solo lo que usas, o nada, y nadie más ve tus datos. Puedes combinarlos: por ejemplo, buscar ofertas con tu propio modelo o con Gemini y escribir el CV con Claude.</p>
@@ -427,7 +456,7 @@ function pasoCV(c, b) {
   zona.ondragleave = () => zona.classList.remove("encima");
   zona.ondrop = e => { e.preventDefault(); zona.classList.remove("encima"); e.dataTransfer.files[0] && procesar(e.dataTransfer.files[0]); };
   $("#cv-texto").oninput = e => { b.cvTexto = e.target.value; b.resumenCV = ""; };
-  $("#cv-texto").onchange = () => { if (b.cvTexto.trim().length >= 200 && b.apiKey) leerCVconIA(b, $("#estado-cv")); };
+  $("#cv-texto").onchange = () => { if (b.cvTexto.trim().length >= 200 && (modoServicio() || b.apiKey || b.geminiKey || tieneClave(b, "propio"))) leerCVconIA(b, $("#estado-cv")); };
 }
 
 async function leerCVconIA(b, est) {
@@ -436,7 +465,7 @@ async function leerCVconIA(b, est) {
   try {
     const campos = Object.entries(CAMPOS).map(([k, v]) => `${k} (${v.nombre})`).join(", ");
     const r = await llamarJSON({
-      perfil: b, modelo: modeloBarato(b), sistema: P.SISTEMA_LECTOR, maxTokens: 1500,
+      perfil: b, tarea: "leer_cv", modelo: modeloBarato(b), sistema: P.SISTEMA_LECTOR, maxTokens: 1500,
       mensaje: P.promptLeerCV(b.cvTexto.slice(0, 40000), campos),
       alGastar: c => { b.gasto.usd += c; b.gasto.llamadas++; },
     });
@@ -462,7 +491,7 @@ function pasoDatos(c, b) {
     <h2>Tus datos</h2>
     <p>Se usan en el encabezado de tus CV y para saber a qué ofertas puedes aplicar.</p>
     <div class="rejilla">
-      ${campoTexto("d-alias", "Usuario", b.alias, { ph: "Ej. ana.mora", ayuda: "Con este nombre eliges tu perfil al entrar.", auto: "username" })}
+      ${b.id === A.ID_NUBE ? "" : campoTexto("d-alias", "Usuario", b.alias, { ph: "Ej. ana.mora", ayuda: "Con este nombre eliges tu perfil al entrar.", auto: "username" })}
       ${campoTexto("d-nombre", "Nombre completo", b.nombre)}
       ${campoTexto("d-email", "Correo", b.email, { tipo: "email" })}
       ${campoTexto("d-telefono", "Teléfono", b.telefono, { tipo: "tel" })}
@@ -475,7 +504,7 @@ function pasoDatos(c, b) {
       </select></label>
     </div>
     <datalist id="paises">${PAISES.map(p => `<option value="${p}">`).join("")}</datalist>
-    ${perfil ? "" : `<h3>Contraseña <small>(recomendada)</small></h3>
+    ${perfil || b.id === A.ID_NUBE ? "" : `<h3>Contraseña <small>(recomendada)</small></h3>
     <p class="nota">Con contraseña, tu CV, tus datos y tus claves de IA quedan cifrados en este navegador y nadie más que use esta computadora puede verlos.
       No se puede recuperar si la olvidas: guarda un respaldo desde «Mi perfil».</p>
     <div class="rejilla">
@@ -483,7 +512,7 @@ function pasoDatos(c, b) {
       ${campoTexto("d-pass2", "Repite la contraseña", b._contrasena2 || "", { tipo: "password", auto: "new-password" })}
     </div>`}`;
   const mapa = { "d-alias": "alias", "d-nombre": "nombre", "d-email": "email", "d-telefono": "telefono", "d-linkedin": "linkedin", "d-ciudad": "ciudad", "d-pais": "pais", "d-idiomas": "idiomas", "d-seniority": "seniority" };
-  for (const [id, k] of Object.entries(mapa)) $("#" + id).oninput = e => { b[k] = e.target.value.trim(); };
+  for (const [id, k] of Object.entries(mapa)) if ($("#" + id)) $("#" + id).oninput = e => { b[k] = e.target.value.trim(); };
   $("#d-seniority").onchange = e => { b.seniority = e.target.value; };
   if ($("#d-pass")) {
     $("#d-pass").oninput = e => { b._contrasena = e.target.value; };
@@ -530,7 +559,7 @@ function pasoDonde(c, b) {
         ${REGIONES.map(r => `<option ${b.region === r ? "selected" : ""}>${r}</option>`).join("")}</select></label>
       ${campoTexto("destinos", "Países a los que te mudarías", (b.paisesDestino || []).join(", "), { ph: "Ej. España, Canadá", ayuda: "Solo si marcaste «En otros países»." })}
       <label class="campo"><span>Idioma de las ofertas</span><select id="idioma-of">
-        ${[["ambos", "Español e inglés"], ["es", "Solo español"], ["en", "Solo inglés"]].map(([v, t]) => `<option value="${v}" ${b.idiomaOfertas === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        ${[["ambos", "Español e inglés"], ["todos", "Español, inglés y portugués"], ["es", "Solo español"], ["en", "Solo inglés"], ["pt", "Solo portugués"]].map(([v, t]) => `<option value="${v}" ${b.idiomaOfertas === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       ${campoTexto("excluir", "Excluir títulos que digan", b.excluir, { ph: "Ej. intern, junior, sales", ayuda: "Palabras separadas por coma." })}
       ${campoTexto("salario", "Salario mínimo deseado (opcional)", b.salarioMinimo, { ph: "Ej. USD 3000 al mes" })}
     </div>
@@ -672,11 +701,11 @@ function vistaBuscar() {
         }).join("")}
       </div>
       <label class="check"><input type="checkbox" id="b-forzar"> Buscar en la web también las áreas buscadas hace menos de ${perfil.horasEntreBusquedas || 6} horas <small>(si no, se omiten para no pagar dos veces por lo mismo)</small></label>
-      <p class="nota">${perfil.tavilyKey ? `Búsqueda web con <strong>Tavily</strong> (gratis hasta 1000 búsquedas al mes; usa 1 o 2 por área) y ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])} solo para leer los resultados, que cuesta centavos. Si Tavily falla, se usa la búsqueda de la IA:` : ""}
+      <p class="nota">${modoServicio() ? "La búsqueda web está incluida en tu plan (cada área usa 1 o 2 búsquedas de tu cupo del mes). Las bolsas de empleo no gastan cupo." : `${perfil.tavilyKey ? `Búsqueda web con <strong>Tavily</strong> (gratis hasta 1000 búsquedas al mes; usa 1 o 2 por área) y ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])} solo para leer los resultados, que cuesta centavos. Si Tavily falla, se usa la búsqueda de la IA:` : ""}
         ${!puedeUsarWeb(perfil.modeloBusqueda) ? (perfil.tavilyKey ? "Tu propio modelo lee los resultados gratis." : "<strong>Tu propio modelo no busca en internet:</strong> agrega una clave de Tavily (gratis) en Mi perfil para buscar en la web; mientras tanto se usan las bolsas de empleo y las empresas que sigues.")
         : `Búsqueda web con ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])}. ${proveedorDe(perfil.modeloBusqueda) === "gemini"
         ? "En la capa gratis de Gemini no tiene costo, pero tiene límites diarios."
-        : `Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa (${areas.length} áreas).`}`} Las bolsas de empleo son gratis.</p>
+        : `Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa (${areas.length} áreas).`}`} Las bolsas de empleo son gratis.`}</p>
     </details>
     <div class="acciones">
       <button class="primario" id="buscar">Buscar ahora</button>
@@ -767,7 +796,7 @@ async function buscar() {
       } else if (usarWeb) {
         let hecho = false;
         // 1) Tavily (si el usuario tiene clave): busca y la IA solo lee los resultados.
-        if (perfil.tavilyKey && !tavilyFallo) {
+        if ((perfil.tavilyKey || modoServicio()) && !tavilyFallo) {
           const li = paso(`${area.nombre}: buscando en la web con Tavily…`);
           try {
             const resultados = [], urls = new Set();
@@ -775,13 +804,13 @@ async function buscar() {
               for (const r of await buscarTavily(perfil.tavilyKey, q, { senal })) {
                 if (r.url && !urls.has(r.url)) { urls.add(r.url); resultados.push(r); }
               }
-              perfil.gasto.tavily = (perfil.gasto.tavily || 0) + 1;
+              if (!modoServicio()) perfil.gasto.tavily = (perfil.gasto.tavily || 0) + 1;
             }
             let lista = [];
             if (resultados.length) {
               li.textContent = `${area.nombre}: leyendo ${resultados.length} resultados de Tavily con IA…`;
               const r = await llamarJSON({
-                perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_LECTOR_RESULTADOS, maxTokens: 4000, senal,
+                perfil, tarea: "leer_resultados", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_LECTOR_RESULTADOS, maxTokens: 4000, senal,
                 mensaje: P.promptLeerResultados(perfil, area, resultados), alGastar: gastar,
               });
               // Solo se aceptan ofertas cuyo enlace venga de los resultados: la IA no puede inventar enlaces.
@@ -812,7 +841,7 @@ async function buscar() {
           const li = paso(`${area.nombre}: buscando en la web con IA (puede tardar 1 minuto)…`);
           try {
             const r = await llamarJSON({
-              perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BUSCADOR, maxTokens: 4000, senal,
+              perfil, tarea: "busqueda_web", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BUSCADOR, maxTokens: 4000, senal,
               mensaje: P.promptBuscar(perfil, area, modTexto, area.extra), herramientas: ["busqueda"], alGastar: gastar,
             });
             const lista = ((r.json && r.json.ofertas) || []).filter(o => urlSegura(o.url));
@@ -844,7 +873,7 @@ async function buscar() {
         const lote = nuevas.slice(i, i + 12);
         try {
           const r = await llamarJSON({
-            perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000, senal,
+            perfil, tarea: "ranking", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000, senal,
             mensaje: P.promptRanking(perfil, lote), alGastar: gastar,
           });
           for (const x of (r.json && r.json.ranking) || []) {
@@ -981,7 +1010,7 @@ async function traerOferta(s) {
   $("#a-traer").disabled = true;
   try {
     const r = await llamarJSON({
-      perfil, modelo: modeloBarato(perfil, proveedorDe(perfil.modeloBusqueda)), sistema: P.SISTEMA_EXTRACTOR, maxTokens: 6000,
+      perfil, tarea: "extraer_oferta", modelo: modeloBarato(perfil, proveedorDe(perfil.modeloBusqueda)), sistema: P.SISTEMA_EXTRACTOR, maxTokens: 6000,
       mensaje: P.promptExtraer(o.url), herramientas: ["fetch"], alGastar: gastar,
     });
     const d = r.json || {};
@@ -1005,7 +1034,7 @@ async function analizar(s) {
   const est = $("#a-estado"); est.className = "nota"; est.textContent = "Analizando como lo haría un reclutador (30-60 segundos)…";
   try {
     const r = await llamarJSON({
-      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_RECLUTADOR, contexto: P.contextoCV(perfil), maxTokens: 6000,
+      perfil, tarea: "analisis", modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_RECLUTADOR, contexto: P.contextoCV(perfil), maxTokens: 6000,
       mensaje: P.promptAnalisis(perfil, textoOferta(o), textoHechos()), alGastar: gastar,
     });
     s.analisis = r.json;
@@ -1061,8 +1090,8 @@ function pintarPreguntas(s) {
     </li>`).join("")}</ol>` : `<p>Tu CV ya cubre los requisitos principales.</p>`}
     <div class="rejilla">
       <label class="campo"><span>Idioma del CV</span><select id="g-idioma">
-        <option value="es" ${s.analisis.idioma_oferta !== "en" ? "selected" : ""}>Español</option>
-        <option value="en" ${s.analisis.idioma_oferta === "en" ? "selected" : ""}>Inglés</option></select></label>
+        ${[["es", "Español"], ["en", "Inglés"], ["pt", "Portugués"]].map(([v, n]) => `<option value="${v}" ${(["en", "pt"].includes(s.analisis.idioma_oferta) ? s.analisis.idioma_oferta : "es") === v ? "selected" : ""}>${n}</option>`).join("")}</select>
+        <small>Por defecto, el idioma de la oferta.</small></label>
       <label class="campo"><span>Largo máximo</span><select id="g-paginas"><option value="1">1 página</option><option value="2" selected>2 páginas</option><option value="3">3 páginas</option></select></label>
       <label class="check"><input type="checkbox" id="g-carta"> Generar también carta de presentación</label>
     </div>
@@ -1091,7 +1120,7 @@ async function generar(s) {
   try {
     const jd = textoOferta(s.oferta);
     const r = await llamarJSON({
-      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_REDACTOR, contexto: P.contextoCV(perfil), maxTokens: 12000,
+      perfil, tarea: "cv", modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_REDACTOR, contexto: P.contextoCV(perfil), maxTokens: 12000,
       mensaje: P.promptReescritura(perfil, jd, s.analisis, textoHechos(), idioma, paginas), alGastar: gastar,
     });
     const res = r.json;
@@ -1099,7 +1128,7 @@ async function generar(s) {
     let textoCarta = "";
     if (carta) {
       est.textContent = "Escribiendo la carta…";
-      const rc = await llamar({ perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_CARTA, maxTokens: 2000, mensaje: P.promptCarta(perfil, jd, res.cv, idioma), alGastar: gastar });
+      const rc = await llamar({ perfil, tarea: "carta", modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_CARTA, maxTokens: 2000, mensaje: P.promptCarta(perfil, jd, res.cv, idioma), alGastar: gastar });
       textoCarta = rc.texto.trim();
     }
     const entrada = {
@@ -1296,7 +1325,7 @@ async function buscarCursosDiagnostico() {
   btn.disabled = true; est.textContent = `Buscando cursos para ${habilidades.length} habilidades (1-2 minutos)…`;
   try {
     const r = await llamarJSON({
-      perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 5000, herramientas: ["busqueda"],
+      perfil, tarea: "cursos", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 5000, herramientas: ["busqueda"],
       mensaje: P.promptCursos(habilidades), alGastar: gastar,
     });
     const cursos = {};
@@ -1362,7 +1391,7 @@ async function diagnosticar() {
   btn.disabled = true; est.className = "nota"; est.textContent = "Revisando tu CV como lo haría un reclutador (30-60 segundos)…";
   try {
     const r = await llamarJSON({
-      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_DIAGNOSTICO, contexto: P.contextoCV(perfil), maxTokens: 5000,
+      perfil, tarea: "diagnostico", modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_DIAGNOSTICO, contexto: P.contextoCV(perfil), maxTokens: 5000,
       mensaje: P.promptDiagnostico(perfil, textoHechos()), alGastar: gastar,
     });
     perfil.diagnostico = { fecha: new Date().toISOString(), json: r.json };
@@ -1426,7 +1455,7 @@ async function actualizarBrechas() {
         const lote = pend.slice(i, i + 5);
         try {
           const r = await llamarJSON({
-            perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BRECHAS, contexto: P.contextoCV(perfil), maxTokens: 5000,
+            perfil, tarea: "brechas", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BRECHAS, contexto: P.contextoCV(perfil), maxTokens: 5000,
             mensaje: P.promptBrechasLote(lote, textoHechos()), alGastar: gastar,
           });
           for (const x of (r.json && r.json.ofertas) || []) {
@@ -1453,14 +1482,14 @@ async function actualizarBrechas() {
     let r;
     try {
       r = await llamarJSON({
-        perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 5000, herramientas: ["busqueda"],
+        perfil, tarea: "top5", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 5000, herramientas: ["busqueda"],
         mensaje: P.promptTop5(texto, textoHechos(), true), alGastar: gastar,
       });
     } catch (e) {
       if (e.tipo === "clave" || e.tipo === "saldo") throw e;
       li.textContent = "La búsqueda de cursos no estuvo disponible: armo el Top 5 sin ella (con enlaces para buscar cursos).";
       r = await llamarJSON({
-        perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 4000,
+        perfil, tarea: "top5", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 4000,
         mensaje: P.promptTop5(texto, textoHechos(), false), alGastar: gastar,
       });
     }
@@ -1501,7 +1530,7 @@ async function recalcularMatch() {
       est.textContent = `Recalculando el match… ${i}/${lista.length}`;
       const lote = lista.slice(i, i + 12);
       const r = await llamarJSON({
-        perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000,
+        perfil, tarea: "ranking", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000,
         mensaje: P.promptRanking(perfil, lote) + "\n\nTen en cuenta también estas respuestas confirmadas del candidato:\n" + textoHechos(),
         alGastar: gastar,
       });
@@ -1516,6 +1545,393 @@ async function recalcularMatch() {
   finally { btn.disabled = false; }
 }
 
+// ---------------------------------------------------------------- modo servicio: cuentas y plan
+let cuentaCache = null;     // respuesta de /cuenta (plan, límites, uso)
+let estadoInicio = "";      // "recuperar" | "confirmado" según el enlace con el que se abrió la página
+const LIMITES_PLANES = { gratis: { cv: 2, analisis: 5, busqueda: 40 }, pro: { cv: 40, analisis: 100, busqueda: 1500 } };
+const subirNube = r => S.subirRegistro(r);
+
+function refrescarCuenta() {
+  return S.cuenta().then(c => { cuentaCache = c; pintarCuenta(); return c; }).catch(e => { console.warn(e); return null; });
+}
+
+async function salirCuenta() {
+  try { await A.esperarGuardado(); await S.esperarSubida(); } catch { /* sigue */ }
+  S.cerrarSesion(); A.cerrarNube();
+  cuentaCache = null; perfil = null;
+  if (location.hash === "#/inicio") enrutar(); else ir("inicio");
+}
+
+async function arrancarServicio() {
+  $("#pie-texto").textContent = "Tu perfil se guarda cifrado con tu contraseña. Cuando la IA trabaja con tu CV usamos servicios que no entrenan con tus datos.";
+  const h = location.hash.replace(/^#/, "");
+  if (/(^|&)error=/.test(h)) {
+    const p = new URLSearchParams(h);
+    history.replaceState(null, "", location.pathname + location.search);
+    const vencido = /expired|invalid/i.test((p.get("error_code") || "") + (p.get("error_description") || ""));
+    setTimeout(() => aviso(vencido ? "El enlace del correo venció o ya se usó. Pide uno nuevo." : "No se pudo usar el enlace del correo: " + (p.get("error_description") || "error"), "error"), 0);
+  }
+  const tipo = S.tomarSesionDelEnlace();
+  if (tipo === "recovery") { estadoInicio = "recuperar"; A.cerrarNube(); return; }
+  if (tipo) estadoInicio = "confirmado";
+  if (!S.sesion()) { A.cerrarNube(); return; }
+  const dek = await S.dekRecordada();
+  if (!dek) { A.cerrarNube(); return; }   // la sesión sigue, pero hay que escribir la contraseña para abrir el perfil
+  try {
+    const reg = await S.leerRegistro();
+    if (!reg) { A.cerrarNube(); return; }
+    perfil = await A.abrirNube(reg, dek, subirNube);
+    refrescarCuenta();
+  } catch (e) { console.error(e); A.cerrarNube(); }
+}
+
+/** Con la sesión iniciada: abre (o crea) el perfil cifrado de la cuenta. */
+async function abrirCuenta(contrasena) {
+  let reg = await S.leerRegistro(), dek, codigo = null;
+  if (reg) dek = await S.abrirConContrasena(reg, contrasena);
+  else { const s = await S.crearSobre(contrasena); reg = s.registroBase; dek = s.dek; codigo = s.codigo; }
+  await S.recordarDEK(dek);
+  perfil = await A.abrirNube(reg, dek, subirNube);
+  refrescarCuenta();
+  estadoInicio = "";
+  if (codigo) {
+    perfil.email = perfil.email || (S.usuario() || {}).email || "";
+    A.guardarPerfil(perfil);
+    await A.esperarGuardado(); await S.esperarSubida();
+    mostrarCodigo(codigo, true);
+  } else ir(perfil.cvTexto ? "buscar" : "asistente");
+}
+
+function vistaInicioServicio() {
+  const u = S.usuario();
+  const abierto = perfil && perfil.id === A.ID_NUBE;
+  app.innerHTML = `
+  <section class="portada">
+    <h1>Encuentra empleos que encajan contigo y adapta tu CV a cada uno</h1>
+    <p class="entrada">CV Match busca ofertas remotas e internacionales para tu perfil, te dice qué tan bien encajas en cada una y
+      te arma un CV adaptado a la oferta, <strong>sin inventar nada</strong>: lo que tu CV no dice, te lo pregunta.</p>
+  </section>
+  <section class="tarjeta cuenta-acceso">
+    ${abierto ? `<h2>Hola de nuevo</h2><p>Tienes la sesión abierta como <strong>${esc(u && u.email)}</strong>.</p>
+      <div class="acciones"><button class="primario" id="seguir">Continuar</button><button class="secundario" id="salir">Salir</button></div>`
+    : estadoInicio === "recuperar" ? `
+    <form id="f-recuperar" autocomplete="on">
+      <h2>Nueva contraseña</h2>
+      <p>Tu perfil está cifrado con tu contraseña, así que para abrirlo con una nueva necesitas el <strong>código de recuperación</strong> que guardaste al crear la cuenta.</p>
+      <div class="rejilla">
+        ${campoTexto("r-codigo", "Código de recuperación", "", { ph: "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" })}
+        <span></span>
+        ${campoTexto("r-pass", "Nueva contraseña", "", { tipo: "password", auto: "new-password", ayuda: "Mínimo 10 caracteres." })}
+        ${campoTexto("r-pass2", "Repite la contraseña", "", { tipo: "password", auto: "new-password" })}
+      </div>
+      <div class="acciones"><button class="primario" type="submit" id="r-guardar">Guardar nueva contraseña</button>
+        <button class="mini" type="button" id="r-sin-codigo">Perdí también el código</button></div>
+      <p class="nota" id="r-estado"></p>
+    </form>`
+    : `
+    <form id="f-entrar" autocomplete="on">
+      <h2>Entrar</h2>
+      ${estadoInicio === "confirmado" ? `<p class="nota ok">Tu correo quedó confirmado. Escribe tu contraseña para entrar.</p>` : ""}
+      ${campoTexto("e-email", "Correo", (u && u.email) || "", { tipo: "email", auto: "username" })}
+      ${campoTexto("e-pass", "Contraseña", "", { tipo: "password", auto: "current-password" })}
+      <div class="acciones"><button class="primario" type="submit" id="e-boton">Entrar</button>
+        <button class="mini" type="button" id="e-olvide">Olvidé mi contraseña</button></div>
+      <p class="nota" id="e-estado"></p>
+      <p>¿Primera vez? <button class="mini" type="button" id="a-crear">Crear una cuenta gratis</button></p>
+    </form>
+    <form id="f-crear" autocomplete="on" hidden>
+      <h2>Crear cuenta</h2>
+      ${campoTexto("c-email", "Correo", "", { tipo: "email", auto: "username" })}
+      <div class="rejilla">
+        ${campoTexto("c-pass", "Contraseña", "", { tipo: "password", auto: "new-password", ayuda: "Mínimo 10 caracteres. Con ella se cifra tu perfil." })}
+        ${campoTexto("c-pass2", "Repite la contraseña", "", { tipo: "password", auto: "new-password" })}
+      </div>
+      <label class="check"><input type="checkbox" id="c-acepto"> Acepto los <a href="terminos.html" target="_blank">términos</a> y la <a href="privacidad.html" target="_blank">política de privacidad</a>.</label>
+      <div class="acciones"><button class="primario" type="submit" id="c-boton">Crear cuenta</button>
+        <button class="secundario" type="button" id="a-entrar">Ya tengo cuenta</button></div>
+      <p class="nota" id="c-estado"></p>
+    </form>`}
+  </section>
+  <section class="pasos-info">
+    <div><h3>1. Crea tu cuenta</h3><p>Gratis. La IA viene incluida: no necesitas claves ni tarjeta. El plan gratis alcanza para ${LIMITES_PLANES.gratis.cv} CVs adaptados y ${LIMITES_PLANES.gratis.busqueda} búsquedas web al mes.</p></div>
+    <div><h3>2. Tu CV y tus áreas</h3><p>Subes tu CV en PDF o Word y eliges las áreas de trabajo y los países o modalidades que te interesan.</p></div>
+    <div><h3>3. Buscar y adaptar</h3><p>Buscas ofertas en la web y en bolsas de empleo remoto, y generas un CV en Word o PDF para cada postulación. Con Pro (${esc(S.SERVICIO.precioProTexto)}) tienes ${LIMITES_PLANES.pro.cv} CVs al mes.</p></div>
+  </section>
+  <section class="nota-privacidad">
+    <h3>Privacidad</h3>
+    <p>Tu perfil (CV, respuestas y postulaciones) se cifra en tu navegador con tu contraseña antes de guardarse: ni nosotros podemos leerlo.
+      Cuando la IA trabaja con tu CV usamos servicios de pago que no entrenan con tus datos. Por eso, si olvidas la contraseña, necesitas tu código de recuperación.</p>
+    <p class="nota">¿Prefieres usar tus propias claves de IA y guardar todo solo en este navegador? <button class="mini" id="modo-local">Usar sin cuenta</button></p>
+  </section>`;
+
+  $("#modo-local").onclick = () => { S.elegirModoLocal(true); location.reload(); };
+  if (abierto) {
+    $("#seguir").onclick = () => ir(perfil.cvTexto ? "buscar" : "asistente");
+    $("#salir").onclick = () => salirCuenta();
+    return;
+  }
+  const estado = (id, texto, clase = "") => { const e = $(id); e.textContent = texto; e.className = "nota " + clase; };
+  if (estadoInicio === "recuperar") {
+    $("#f-recuperar").onsubmit = async ev => {
+      ev.preventDefault();
+      const codigo = $("#r-codigo").value, p1 = $("#r-pass").value, p2 = $("#r-pass2").value;
+      if (p1.length < 10) return estado("#r-estado", "La contraseña debe tener al menos 10 caracteres.", "error");
+      if (p1 !== p2) return estado("#r-estado", "Las contraseñas no coinciden.", "error");
+      $("#r-guardar").disabled = true; estado("#r-estado", "Abriendo tu perfil con el código…");
+      try {
+        const reg = await S.leerRegistro();
+        const email = (S.usuario() || {}).email;
+        if (!reg) { await S.cambiarSecretoAuth(email, p1); await abrirCuenta(p1); return; }
+        const dek = await S.abrirConCodigo(reg, codigo);
+        const nuevo = await S.cambiarContrasena(reg, dek, email, p1);
+        await S.recordarDEK(dek);
+        perfil = await A.abrirNube(nuevo, dek, subirNube);
+        estadoInicio = ""; refrescarCuenta();
+        aviso("Listo: ya puedes entrar con tu nueva contraseña.");
+        ir(perfil.cvTexto ? "buscar" : "asistente");
+      } catch (e) { estado("#r-estado", e.message, "error"); }
+      finally { if ($("#r-guardar")) $("#r-guardar").disabled = false; }
+    };
+    $("#r-sin-codigo").onclick = async () => {
+      const p1 = $("#r-pass").value, p2 = $("#r-pass2").value;
+      if (p1.length < 10 || p1 !== p2) return estado("#r-estado", "Primero escribe la nueva contraseña (mínimo 10 caracteres) en los dos campos.", "error");
+      if (!confirm("Sin el código no hay forma de abrir tu perfil guardado: está cifrado con tu contraseña anterior.\n\nSi continúas, tu cuenta y tu plan se conservan, pero tu perfil (CV, respuestas y postulaciones) empieza de cero. ¿Continuar?")) return;
+      try {
+        const s = await S.crearSobre(p1);
+        await S.subirRegistro(s.registroBase, true);
+        await S.cambiarSecretoAuth((S.usuario() || {}).email, p1);
+        await S.recordarDEK(s.dek);
+        perfil = await A.abrirNube(s.registroBase, s.dek, subirNube);
+        perfil.email = (S.usuario() || {}).email || "";
+        A.guardarPerfil(perfil);
+        estadoInicio = ""; refrescarCuenta();
+        mostrarCodigo(s.codigo, true);
+      } catch (e) { estado("#r-estado", e.message, "error"); }
+    };
+    return;
+  }
+  $("#a-crear").onclick = () => { $("#f-entrar").hidden = true; $("#f-crear").hidden = false; $("#c-email").value = $("#e-email").value; $("#c-email").focus(); };
+  $("#a-entrar").onclick = () => { $("#f-crear").hidden = true; $("#f-entrar").hidden = false; };
+  $("#f-entrar").onsubmit = async ev => {
+    ev.preventDefault();
+    const email = $("#e-email").value.trim(), pass = $("#e-pass").value;
+    if (!email || !pass) return estado("#e-estado", "Escribe tu correo y tu contraseña.", "error");
+    $("#e-boton").disabled = true; estado("#e-estado", "Entrando…");
+    try { await S.entrar(email, pass); await abrirCuenta(pass); }
+    catch (e) { estado("#e-estado", e.message, "error"); }
+    finally { if ($("#e-boton")) $("#e-boton").disabled = false; }
+  };
+  $("#e-olvide").onclick = async () => {
+    const email = $("#e-email").value.trim();
+    if (!email) return estado("#e-estado", "Escribe tu correo y vuelve a tocar «Olvidé mi contraseña».", "error");
+    try { await S.pedirRecuperacion(email); estado("#e-estado", `Si hay una cuenta con ${email}, te llegará un correo con un enlace. Ábrelo en este navegador y ten a mano tu código de recuperación.`, "ok"); }
+    catch (e) { estado("#e-estado", e.message, "error"); }
+  };
+  $("#f-crear").onsubmit = async ev => {
+    ev.preventDefault();
+    const email = $("#c-email").value.trim(), p1 = $("#c-pass").value, p2 = $("#c-pass2").value;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return estado("#c-estado", "Escribe un correo válido.", "error");
+    if (p1.length < 10) return estado("#c-estado", "La contraseña debe tener al menos 10 caracteres.", "error");
+    if (p1 !== p2) return estado("#c-estado", "Las contraseñas no coinciden.", "error");
+    if (!$("#c-acepto").checked) return estado("#c-estado", "Para crear la cuenta acepta los términos y la política de privacidad.", "error");
+    $("#c-boton").disabled = true; estado("#c-estado", "Creando tu cuenta…");
+    try {
+      const r = await S.registrar(email, p1);
+      if (r.sesion) await abrirCuenta(p1);
+      else estado("#c-estado", `Te enviamos un correo a ${email}. Abre el enlace para confirmar tu cuenta y luego entra aquí con tu contraseña.`, "ok");
+    } catch (e) { estado("#c-estado", e.message, "error"); }
+    finally { if ($("#c-boton")) $("#c-boton").disabled = false; }
+  };
+}
+
+/** Muestra el código de recuperación (una sola vez). */
+function mostrarCodigo(codigo, cuentaNueva) {
+  $("#nav").hidden = true;
+  app.innerHTML = `
+  <section class="tarjeta codigo-recuperacion">
+    <h1>Guarda tu código de recuperación</h1>
+    <p>Tu perfil se cifra con tu contraseña y nosotros no la conocemos. Si la olvidas, este código es la <strong>única</strong> forma de recuperar tu perfil.
+      Guárdalo en tu gestor de contraseñas o imprímelo. No lo volveremos a mostrar.</p>
+    <p class="codigo" id="codigo">${esc(codigo)}</p>
+    <div class="acciones">
+      <button class="secundario" id="cod-copiar">Copiar</button>
+      <button class="secundario" id="cod-bajar">Descargar como archivo</button>
+    </div>
+    <label class="check"><input type="checkbox" id="cod-ok"> Ya guardé mi código en un lugar seguro.</label>
+    ${cuentaNueva ? `<h2>¿Ya usabas CV Match sin cuenta?</h2>
+    <p class="nota">Puedes traer tu perfil exportado (archivo .json) y seguir donde ibas. Tus claves de IA no se copian: con la cuenta no hacen falta.</p>
+    <div class="acciones"><label class="boton secundario">Traer un respaldo<input type="file" id="cod-imp" accept=".json" hidden></label></div>
+    <div class="rejilla" id="cod-imp-pass" hidden>${campoTexto("cod-pass", "Contraseña del respaldo", "", { tipo: "password" })}<button class="secundario" id="cod-imp-ok">Importar</button></div>
+    <p class="nota" id="cod-imp-estado"></p>` : ""}
+    <div class="acciones"><button class="primario" id="cod-seguir" disabled>Continuar</button></div>
+  </section>`;
+  $("#cod-copiar").onclick = () => navigator.clipboard.writeText(codigo).then(() => aviso("Código copiado."), () => aviso("No se pudo copiar: selecciónalo y cópialo a mano.", "error"));
+  $("#cod-bajar").onclick = () => descargar(new Blob([`CV Match — código de recuperación\nCuenta: ${(S.usuario() || {}).email || ""}\nCódigo: ${codigo}\n\nGuárdalo en un lugar seguro. Lo necesitas si olvidas tu contraseña.\n`], { type: "text/plain" }), "CVMatch_codigo_recuperacion.txt");
+  $("#cod-ok").onchange = e => { $("#cod-seguir").disabled = !e.target.checked; };
+  $("#cod-seguir").onclick = () => { pintarCuenta(); ir(perfil.cvTexto ? "buscar" : "asistente"); enrutar(); };
+  if (cuentaNueva) conectarTraerRespaldo("#cod-imp", "#cod-imp-pass", "#cod-pass", "#cod-imp-ok", "#cod-imp-estado");
+}
+
+/** Importa un respaldo (.json) al perfil de la cuenta. */
+function conectarTraerRespaldo(selArchivo, selCajaPass, selPass, selOk, selEstado) {
+  let texto = null;
+  const importar = async clave => {
+    const est = $(selEstado);
+    try {
+      const { datos } = await A.leerRespaldo(texto, clave);
+      perfil = Object.assign(A.perfilVacio(), datos, { id: A.ID_NUBE, apiKey: "", geminiKey: "", tavilyKey: "", propioKey: "", propioUrl: "", propioModelo: "", recordarClave: true });
+      A.guardarPerfil(perfil);
+      await A.esperarGuardado(); await S.esperarSubida();
+      est.textContent = `Listo: se trajo el perfil de ${perfil.nombre || perfil.alias || "tu respaldo"} con ${perfil.historial.length} postulaciones.`; est.className = "nota ok";
+      $(selCajaPass).hidden = true;
+    } catch (e) { est.textContent = e.message; est.className = "nota error"; }
+  };
+  $(selArchivo).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    texto = await f.text(); e.target.value = "";
+    if (A.respaldoCifrado(texto)) { $(selCajaPass).hidden = false; $(selPass).focus(); return; }
+    importar();
+  };
+  $(selOk).onclick = ev => { ev.preventDefault(); importar($(selPass).value); };
+}
+
+function seccionCuentaNube() {
+  const u = S.usuario() || {};
+  return `<section class="tarjeta">
+    <h2>Tu cuenta</h2>
+    <p>Correo: <strong>${esc(u.email)}</strong>. Plan: <a href="#/plan">${cuentaCache && cuentaCache.plan === "pro" ? "Pro" : "gratis"}</a>.
+      Tu perfil se guarda cifrado con tu contraseña.</p>
+    <h3>Cambiar contraseña</h3>
+    <div class="rejilla">
+      ${campoTexto("n-pass", "Nueva contraseña", "", { tipo: "password", auto: "new-password", ayuda: "Mínimo 10 caracteres." })}
+      ${campoTexto("n-pass2", "Repite la contraseña", "", { tipo: "password", auto: "new-password" })}
+    </div>
+    <div class="acciones">
+      <button class="primario" id="n-cambiar">Cambiar contraseña</button>
+      <button class="secundario" id="n-codigo">Generar un código de recuperación nuevo</button>
+    </div>
+    <p class="nota" id="n-estado"></p>
+  </section>
+  <section class="tarjeta">
+    <h2>Respaldo y datos</h2>
+    <p>Respuestas guardadas sobre tu experiencia: <strong>${perfil.hechos.length}</strong>.</p>
+    <div class="acciones">
+      <button class="secundario" id="exportar">Exportar respaldo</button>
+      <label class="boton secundario">Traer un respaldo<input type="file" id="n-imp" accept=".json" hidden></label>
+      <button class="secundario" id="ver-hechos">Ver mis respuestas guardadas</button>
+      <button class="secundario" id="limpiar">Borrar ofertas encontradas</button>
+      <button class="peligro" id="borrar-cuenta">Borrar mi cuenta</button>
+    </div>
+    <div class="rejilla" id="n-imp-pass" hidden>${campoTexto("n-imp-clave", "Contraseña del respaldo", "", { tipo: "password" })}<button class="secundario" id="n-imp-ok">Importar</button></div>
+    <p class="nota" id="n-imp-estado"></p>
+    <div id="hechos-lista"></div>
+  </section>`;
+}
+
+function conectarCuentaNube() {
+  const est = $("#n-estado");
+  const u = S.usuario() || {};
+  $("#n-cambiar").onclick = async () => {
+    const p1 = $("#n-pass").value, p2 = $("#n-pass2").value;
+    if (p1.length < 10) { est.textContent = "La contraseña debe tener al menos 10 caracteres."; est.className = "nota error"; return; }
+    if (p1 !== p2) { est.textContent = "Las contraseñas no coinciden."; est.className = "nota error"; return; }
+    est.textContent = "Cambiando…"; est.className = "nota";
+    try {
+      await A.esperarGuardado(); await S.esperarSubida();
+      A.actualizarSobreNube(await S.cambiarContrasena(A.sobreNube(), A.llaveNube(), u.email, p1));
+      $("#n-pass").value = $("#n-pass2").value = "";
+      est.textContent = "Contraseña cambiada. Tu código de recuperación sigue sirviendo."; est.className = "nota ok";
+    } catch (e) { est.textContent = e.message; est.className = "nota error"; }
+  };
+  $("#n-codigo").onclick = async () => {
+    if (!confirm("¿Generar un código nuevo? El anterior dejará de servir.")) return;
+    try {
+      await A.esperarGuardado(); await S.esperarSubida();
+      const r = await S.nuevoCodigo(A.sobreNube(), A.llaveNube());
+      A.actualizarSobreNube(r.registro);
+      mostrarCodigo(r.codigo, false);
+    } catch (e) { est.textContent = e.message; est.className = "nota error"; }
+  };
+  $("#exportar").onclick = async () => {
+    if (!confirm("El respaldo se descarga SIN cifrar (contiene tu CV y tus respuestas). Guárdalo en un lugar seguro. ¿Continuar?")) return;
+    descargar(await A.exportarPerfil(perfil, false), `CVMatch_${nombreSeguro(perfil.nombre || "perfil")}_${new Date().toISOString().slice(0, 10)}.json`);
+  };
+  conectarTraerRespaldo("#n-imp", "#n-imp-pass", "#n-imp-clave", "#n-imp-ok", "#n-imp-estado");
+  $("#ver-hechos").onclick = () => {
+    const l = $("#hechos-lista");
+    if (!perfil.hechos.length) { l.innerHTML = `<p class="nota">Aún no hay respuestas. Se guardan cuando respondes las preguntas al adaptar un CV.</p>`; return; }
+    l.innerHTML = `<ul class="hechos">${perfil.hechos.map((h, i) => `<li><span class="estado-${esc(h.tiene)}">${esc(h.tiene)}</span>
+      <strong>${esc(h.requisito)}</strong> ${esc(h.respuesta)} <button class="mini" data-i="${i}" title="Borrar">✕</button></li>`).join("")}</ul>`;
+    $$("#hechos-lista .mini").forEach(x => x.onclick = () => { perfil.hechos.splice(+x.dataset.i, 1); guardar(); $("#ver-hechos").click(); });
+  };
+  $("#limpiar").onclick = () => {
+    if (!confirm("¿Borrar la lista de ofertas encontradas? Tus postulaciones y CVs generados se conservan.")) return;
+    perfil.ofertas = []; guardar(); aviso("Ofertas borradas.");
+  };
+  $("#borrar-cuenta").onclick = async () => {
+    if (!confirm(`¿Borrar tu cuenta ${u.email}? Se borran tu perfil, tu CV, tus respuestas y tus postulaciones. No se puede deshacer.`)) return;
+    if (prompt("Para confirmar, escribe tu correo:") !== u.email) { aviso("No coincide el correo: la cuenta no se borró.", "error"); return; }
+    try { await S.borrarCuenta(); S.cerrarSesion(); A.cerrarNube(); perfil = null; cuentaCache = null; aviso("Tu cuenta fue borrada."); ir("inicio"); }
+    catch (e) { manejarError(e); }
+  };
+}
+
+async function vistaPlan() {
+  app.innerHTML = `<section class="tarjeta"><h1>Mi plan</h1><p class="nota">Cargando tu uso…</p></section>`;
+  const c = await refrescarCuenta();
+  if (!c) { app.innerHTML = `<section class="tarjeta"><h1>Mi plan</h1><p class="nota error">No se pudo cargar tu plan. Revisa tu conexión e intenta de nuevo.</p></section>`; return; }
+  const pro = c.plan === "pro", s = c.suscripcion || {};
+  const filas = [["cv", "CVs adaptados"], ["analisis", "Análisis de ofertas y de tu CV"], ["busqueda", "Búsquedas web"], ["ia", "Consultas de IA en total"]];
+  const nombreMes = new Date(c.mes + "-15").toLocaleDateString(locale, { month: "long", year: "numeric" });
+  app.innerHTML = `
+  <section class="tarjeta">
+    <h1>Mi plan: ${pro ? "Pro" : "Gratis"}</h1>
+    ${pro && s.estado === "past_due" ? `<p class="nota error">No se pudo cobrar la última renovación. Actualiza tu método de pago para no perder Pro.</p>` : ""}
+    ${pro && s.periodo_fin ? `<p>${s.estado === "canceled" ? "Tu plan Pro termina:" : "Próxima renovación de tu plan Pro:"} <strong>${fecha(s.periodo_fin)}</strong></p>` : ""}
+    <h2>Uso de ${esc(nombreMes)}</h2>
+    <ul class="plan-uso">${filas.map(([k, n]) => {
+      const usado = (c.uso && c.uso[k]) || 0, lim = (c.limites && c.limites[k]) || 0;
+      return `<li><span>${n}</span><meter min="0" max="${lim}" value="${Math.min(usado, lim)}" ${usado >= lim ? 'class="lleno"' : ""}></meter><span>${usado} / ${lim}</span></li>`;
+    }).join("")}</ul>
+    <p class="nota">El uso se reinicia el primer día de cada mes.</p>
+    ${pro ? `<div class="acciones">
+      ${s.url_actualizar_pago ? `<a class="boton secundario" href="${esc(urlSegura(s.url_actualizar_pago))}" target="_blank" rel="noopener">Cambiar método de pago</a>` : ""}
+      ${s.url_cancelar && s.estado !== "canceled" ? `<a class="boton secundario" href="${esc(urlSegura(s.url_cancelar))}" target="_blank" rel="noopener">Cancelar la suscripción</a>` : ""}
+    </div><p class="nota">Pagos procesados por Paddle. Las facturas te llegan por correo.</p>` : ""}
+  </section>
+  ${pro ? "" : `<section class="tarjeta planes">
+    <h2>Pásate a Pro</h2>
+    <table class="tabla-planes"><thead><tr><th></th><th>Gratis</th><th>Pro · ${esc(S.SERVICIO.precioProTexto)}</th></tr></thead><tbody>
+      <tr><td>CVs adaptados al mes</td><td>${LIMITES_PLANES.gratis.cv}</td><td>${LIMITES_PLANES.pro.cv}</td></tr>
+      <tr><td>Análisis de ofertas y de tu CV</td><td>${LIMITES_PLANES.gratis.analisis}</td><td>${LIMITES_PLANES.pro.analisis}</td></tr>
+      <tr><td>Búsquedas web al mes</td><td>${LIMITES_PLANES.gratis.busqueda}</td><td>${LIMITES_PLANES.pro.busqueda}</td></tr>
+      <tr><td>Modelo para escribir tu CV</td><td>Rápido</td><td>El de mejor calidad</td></tr>
+    </tbody></table>
+    <div class="acciones"><button class="primario" id="pagar" ${S.SERVICIO.paddleToken && S.SERVICIO.paddlePrecioPro ? "" : "disabled"}>Pasarme a Pro</button></div>
+    <p class="nota" id="pagar-estado">${S.SERVICIO.paddleToken ? "Pago seguro con Paddle (tarjeta o PayPal, según tu país). Cancelas cuando quieras." : "Los pagos todavía no están habilitados."}</p>
+  </section>`}`;
+  if ($("#pagar")) $("#pagar").onclick = async () => {
+    const est = $("#pagar-estado");
+    try {
+      await S.pagarPro(() => {
+        est.textContent = "¡Pago recibido! Activando tu plan Pro…"; est.className = "nota ok";
+        let n = 0;
+        const t = setInterval(async () => {
+          const c2 = await refrescarCuenta();
+          if ((c2 && c2.plan === "pro") || ++n > 20) { clearInterval(t); if (c2 && c2.plan === "pro") { aviso("Ya tienes Pro."); if (location.hash === "#/plan") vistaPlan(); } }
+        }, 3000);
+      });
+    } catch (e) { est.textContent = e.message; est.className = "nota error"; }
+  };
+}
+
+window.addEventListener("cvm-error-sync", e => aviso("No se pudo guardar tu perfil en la nube (" + e.detail + "). Se volverá a intentar con el próximo cambio.", "error"));
+window.addEventListener("beforeunload", e => {
+  if (S.activo() && S.hayPendiente()) { S.esperarSubida(); e.preventDefault(); e.returnValue = ""; }
+});
+
 // ---------------------------------------------------------------- arranque
+iniciarIdioma();
 await A.iniciar();
+if (S.activo()) await arrancarServicio();
 enrutar();

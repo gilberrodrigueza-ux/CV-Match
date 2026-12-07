@@ -1,3 +1,4 @@
+export const NOMBRE_IDIOMA = { es: "español", en: "inglés", pt: "portugués" };
 // Prompts. Regla central: NUNCA inventar datos del candidato.
 
 export const REGLA_NO_INVENTAR = `
@@ -84,7 +85,7 @@ const PLATAFORMAS_REMOTO_LATAM = "Get on Board, Torre, Revelo, BairesDev, Turing
 export function portalesDe(pais) { return PORTALES_PAIS[(pais || "").trim().toLowerCase()] || ""; }
 
 export function promptBuscar(p, area, modalidadesTexto, extra = "") {
-  const idioma = p.idiomaOfertas === "es" ? "solo ofertas en español" : p.idiomaOfertas === "en" ? "solo ofertas en inglés" : "ofertas en español o inglés";
+  const idioma = ({ es: "solo ofertas en español", en: "solo ofertas en inglés", pt: "solo ofertas en portugués", todos: "ofertas en español, inglés o portugués" })[p.idiomaOfertas] || "ofertas en español o inglés";
   return `Busca ofertas de empleo publicadas recientemente (últimas 4 semanas; hoy es ${hoy()}) para este candidato.
 
 ÁREA A BUSCAR: ${area.nombre}
@@ -113,7 +114,7 @@ Devuelve SOLO este JSON (máximo 8 ofertas, las más relevantes primero; [] si n
   "titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
   "restriccion_remoto": "a qué países/regiones está abierto el remoto, si lo dice",
   "url": "enlace directo a la oferta", "fuente": "sitio donde está publicada",
-  "fecha": "fecha de publicación si aparece", "salario": "", "idioma": "es|en",
+  "fecha": "fecha de publicación si aparece", "salario": "", "idioma": "es|en|pt",
   "resumen": "2-3 frases con responsabilidades y requisitos clave"
 }]}`;
 }
@@ -127,7 +128,7 @@ export function promptLeerResultados(p, area, resultados) {
   const lista = resultados.map((r, i) => `[${i}] ${r.titulo}\nURL: ${r.url}${r.fecha ? "\nFecha: " + r.fecha : ""}\n${r.contenido}`).join("\n\n");
   return `Hoy es ${hoy()}. Estos son resultados de búsqueda para el área "${area.nombre}".
 
-Candidato: ${p.resumenCV || "(sin resumen)"} · Nivel: ${p.seniority || "?"}
+Nivel buscado: ${p.seniority || "?"}
 Dónde puede trabajar:
 ${reglaElegibilidad(p)}
 ${p.excluir ? "Descarta títulos que contengan: " + p.excluir : ""}
@@ -211,7 +212,7 @@ Textos breves: "evidencia" y "pregunta" de máximo 20 palabras.
 Devuelve SOLO este JSON:
 {
   "empresa": "", "puesto": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
-  "idioma_oferta": "es|en",
+  "idioma_oferta": "es|en|pt",
   "elegible": true, "motivo_elegibilidad": "",
   "puntuacion": 0,
   "desglose": {"obligatorios": 0, "deseables": 0, "seniority": 0, "industria": 0},
@@ -261,7 +262,7 @@ ${hechos || "(ninguno)"}
 ${[p.nombre, p.email, p.telefono, p.linkedin, [p.ciudad, p.pais].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
 
 Instrucciones:
-- Idioma del CV final: ${idioma === "en" ? "inglés" : "español"}.
+- Idioma del CV final: ${NOMBRE_IDIOMA[idioma] || "español"} (el mismo idioma de la oferta).
 - Incluye las palabras clave faltantes SOLO si están respaldadas por el CV o los hechos confirmados; si no,
   repórtalas en "palabras_clave_no_incluidas".
 - Elimina o neutraliza las red flags sin mentir (reordenar, reenfocar, aclarar, quitar ruido).
@@ -271,7 +272,7 @@ Instrucciones:
 - Ajusta titular, perfil, competencias y habilidades a la terminología de la oferta (sin inventar).
 - Mantén nombre y contacto EXACTOS. Títulos oficiales de puestos tal cual.
 - Roles terminados hace más de 15 años que no aporten a esta oferta se condensan en una sola entrada
-  "${idioma === "en" ? "Earlier Experience" : "Experiencia previa"}" al final. Nunca condenses el rol actual ni uno reciente.
+  "${({ en: "Earlier Experience", pt: "Experiência anterior" })[idioma] || "Experiencia previa"}" al final. Nunca condenses el rol actual ni uno reciente.
 - Experiencia en orden cronológico inverso. Cada rol aparece una sola vez.
 - Longitud objetivo: máximo ${paginas} páginas.
 - Copia certificaciones y educación tal cual (puedes reordenarlas por relevancia).
@@ -291,7 +292,7 @@ export const SISTEMA_CARTA = `Escribes cartas de presentación breves, concretas
 exageraciones. Solo usas hechos del CV y de los hechos confirmados.` + REGLA_NO_INVENTAR + ESTILO_HUMANO;
 
 export function promptCarta(p, jd, cvJson, idioma) {
-  return `Escribe una carta de presentación de 180-250 palabras en ${idioma === "en" ? "inglés" : "español"} para esta oferta.
+  return `Escribe una carta de presentación de 180-250 palabras en ${NOMBRE_IDIOMA[idioma] || "español"} para esta oferta.
 
 === OFERTA ===
 ${jd.slice(0, 8000)}

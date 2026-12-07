@@ -9,7 +9,7 @@ const kPerfilLS = id => "cvm.perfil." + id;        // formato anterior (localSto
 const kClaveSesion = id => "cvm.key." + id;
 const BD = "cvmatch", ALMACEN = "perfiles";
 
-import * as C from "./cifrado.js?v=202612070803";
+import * as C from "./cifrado.js?v=202612070937";
 
 const memoria = new Map();   // id -> registro tal como se guarda (perfil plano, o {cifrado, sal, iv, datos})
 const abiertos = new Map();  // id -> { perfil, llave } de perfiles con contraseña ya desbloqueados en esta sesión
@@ -204,6 +204,17 @@ export function cargarPerfil(id) {
 export function guardarPerfil(p) {
   // Perfil con contraseña: se guarda cifrado (claves de IA incluidas).
   const abierto = abiertos.get(p.id);
+  if (abierto && nube && p.id === ID_NUBE) {
+    // Perfil de una cuenta: se cifra aquí y se sube cifrado; el servidor no puede leerlo.
+    const copia = recortar(structuredClone(p));
+    abierto.perfil = copia;
+    const anterior = colas.get(p.id) || Promise.resolve();
+    colas.set(p.id, anterior.then(async () => {
+      nube.registro = { ...nube.registro, ...(await C.cifrar(abierto.llave, copia)) };
+      nube.subir(nube.registro);
+    }).catch(e => console.error(e)));
+    return true;
+  }
   if (abierto) {
     const copia = recortar(structuredClone(p));
     abierto.perfil = copia;
@@ -249,7 +260,7 @@ export function cerrarPerfil() { localStorage.removeItem(K_ACTIVO); }
 // Si el perfil tiene contraseña, el respaldo sale cifrado con la misma contraseña.
 export async function exportarPerfil(p, incluirClave) {
   const datos = { ...p, apiKey: incluirClave ? p.apiKey : "", geminiKey: incluirClave ? p.geminiKey : "", tavilyKey: incluirClave ? p.tavilyKey : "", propioKey: incluirClave ? p.propioKey : "" };
-  const abierto = abiertos.get(p.id);
+  const abierto = p.id === ID_NUBE ? null : abiertos.get(p.id);
   let contenido;
   if (abierto) {
     const reg = memoria.get(p.id);
@@ -265,15 +276,19 @@ export function respaldoCifrado(texto) {
   try { const d = JSON.parse(texto); return d.app === "cvmatch-web" && !!d.cifrado; } catch { return false; }
 }
 
-export async function importarPerfil(texto, contrasena) {
+/** Lee un respaldo (cifrado o no) y devuelve sus datos, sin guardarlos. */
+export async function leerRespaldo(texto, contrasena) {
   let d;
   try { d = JSON.parse(texto); } catch { throw new Error("El archivo no es un respaldo de CV Match."); }
   if (d.app !== "cvmatch-web" || (!d.perfil && !d.cifrado)) throw new Error("El archivo no es un respaldo de CV Match.");
-  let datos = d.perfil;
-  if (d.cifrado) {
-    if (!contrasena) throw new Error("Este respaldo tiene contraseña: escríbela para importarlo.");
-    datos = await C.descifrar(await C.derivarLlave(contrasena, d.sal, d.iter), d);
-  }
+  if (!d.cifrado) return { datos: d.perfil, cifrado: false };
+  if (!contrasena) throw new Error("Este respaldo tiene contraseña: escríbela para importarlo.");
+  return { datos: await C.descifrar(await C.derivarLlave(contrasena, d.sal, d.iter), d), cifrado: true };
+}
+
+export async function importarPerfil(texto, contrasena) {
+  const { datos, cifrado } = await leerRespaldo(texto, contrasena);
+  const d = { cifrado };
   const p = Object.assign(perfilVacio(), datos);
   if (listarPerfiles().some(x => x.id === p.id)) p.id = nuevoId();
   if (!p.apiKey && !p.geminiKey && !p.propioKey) p.recordarClave = true;
@@ -289,3 +304,30 @@ export function usoAlmacen() {
   for (const p of memoria.values()) total += JSON.stringify(p).length;
   return { bytes: total, tipo: bd ? "IndexedDB" : "localStorage" };
 }
+
+// ---------------------------------------------------------------- Modo servicio: perfil de una cuenta
+// El perfil vive cifrado en la nube con una llave de datos que solo se abre con la contraseña
+// (o el código de recuperación). En este navegador solo queda en memoria mientras la sesión está abierta.
+export const ID_NUBE = "nube";
+let nube = null; // { registro, subir }
+
+/** Abre el perfil de la cuenta. registro: el sobre guardado en la nube (o uno nuevo); subir(registro): lo guarda. */
+export async function abrirNube(registro, dek, subir) {
+  let datos = null;
+  if (registro.datos) datos = await C.descifrar(dek, registro);
+  nube = { registro, subir };
+  const p = Object.assign(perfilVacio(), datos || {}, { id: ID_NUBE });
+  memoria.set(ID_NUBE, { cifrado: true, nube: true });
+  abiertos.set(ID_NUBE, { perfil: p, llave: dek });
+  escribir(K_ACTIVO, ID_NUBE);
+  return p;
+}
+export function cerrarNube() {
+  nube = null;
+  abiertos.delete(ID_NUBE);
+  memoria.delete(ID_NUBE);
+  if (perfilActivo() === ID_NUBE) localStorage.removeItem(K_ACTIVO);
+}
+export const sobreNube = () => nube && nube.registro;
+export function actualizarSobreNube(registro) { if (nube) nube.registro = registro; }
+export const llaveNube = () => (abiertos.get(ID_NUBE) || {}).llave || null;

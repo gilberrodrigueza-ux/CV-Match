@@ -2,7 +2,8 @@
 // ofertas y luego la IA elegida (Claude o Gemini) solo lee esos resultados, lo que sale mucho más barato
 // que la búsqueda web integrada de la IA. Cada usuario usa su propia clave.
 
-import { ErrorIA } from "./ia.js?v=202612070803";
+import { ErrorIA, modoServicio } from "./ia.js?v=202612070937";
+import * as S from "./servicio.js?v=202612070937";
 
 const URL_TAVILY = "https://api.tavily.com/search";
 
@@ -16,6 +17,10 @@ function errorTavily(estado, cuerpo) {
 
 /** Una búsqueda en Tavily. Devuelve [{titulo, url, contenido, fecha}]. */
 export async function buscarTavily(clave, consulta, { senal, maxResultados = 10, periodo = "month" } = {}) {
+  if (modoServicio()) {
+    try { return (await S.buscar(consulta)).resultados || []; }
+    catch (e) { throw new ErrorIA(e.message, e.codigo === "limite" ? "saldo" : "tavily_otro"); }
+  }
   let r;
   try {
     r = await fetch(URL_TAVILY, {
