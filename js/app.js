@@ -1,12 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071401";
-import * as A from "./almacen.js?v=202612071401";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071401";
-import * as S from "./servicio.js?v=202612071401";
-import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071401";
-import * as P from "./prompts.js?v=202612071401";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071401";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071401";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071401";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071409";
+import * as A from "./almacen.js?v=202612071409";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071409";
+import * as S from "./servicio.js?v=202612071409";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071409";
+import * as P from "./prompts.js?v=202612071409";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071409";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071409";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071409";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);

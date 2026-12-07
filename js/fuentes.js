@@ -59,7 +59,47 @@ export function ofertaSirve(o, perfil) {
   const donde = [o.ubicacion, o.restriccion_remoto].filter(Boolean).join(" · ");
   const u = ubicacionSirve(donde, perfil);
   if (u === false || o.elegible === false) return false;
+  // Aunque la etiqueta diga "Remoto LATAM", el texto puede exigir vivir en otro país ("desde cualquier lugar de Colombia").
+  if (exigeOtroPais([donde, o.resumen, o.descripcion].filter(Boolean).join(" \n "), perfil)) return false;
   return u === true || o.elegible === true;
+}
+
+// Nombres de países en español, inglés y portugués, para leer restricciones dentro del texto de la oferta.
+const PAISES_TEXTO = {
+  "costa rica": ["costa rica"], mexico: ["mexico", "méxico"], colombia: ["colombia", "colômbia"], argentina: ["argentina"],
+  chile: ["chile"], peru: ["peru", "perú"], ecuador: ["ecuador", "equador"], uruguay: ["uruguay", "uruguai"], paraguay: ["paraguay", "paraguai"],
+  bolivia: ["bolivia", "bolívia"], venezuela: ["venezuela"], panama: ["panama", "panamá"], guatemala: ["guatemala"], honduras: ["honduras"],
+  "el salvador": ["el salvador"], nicaragua: ["nicaragua", "nicarágua"], "dominican republic": ["dominican republic", "república dominicana", "republica dominicana"],
+  "puerto rico": ["puerto rico", "porto rico"], brazil: ["brazil", "brasil"], spain: ["spain", "españa", "espanha"],
+  "united states": ["united states", "usa", "u.s.", "us", "estados unidos", "eeuu", "ee.uu."], canada: ["canada", "canadá"],
+  germany: ["germany", "alemania", "alemanha"], france: ["france", "francia", "frança"], portugal: ["portugal"],
+  "united kingdom": ["united kingdom", "uk", "reino unido"], italy: ["italy", "italia", "itália"], netherlands: ["netherlands", "países bajos", "holanda"],
+  india: ["india", "índia"], philippines: ["philippines", "filipinas"], poland: ["poland", "polonia", "polônia"], romania: ["romania", "rumania", "romênia"],
+};
+const ANTES = [
+  "desde cualquier (?:lugar|parte|ciudad|región|region) de(?:l| la)?", "desde cualquier ciudad del?", "residir en", "residente en", "residentes en",
+  "radicad[oa]s? en", "vivir en", "que vivas en", "que resida[ns]? en", "solo (?:en|desde|para)", "solamente (?:en|desde)", "únicamente (?:en|desde)", "unicamente (?:en|desde)",
+  "contrato (?:laboral )?(?:local )?en", "nómina en", "nomina en",
+  "anywhere in(?: the)?", "from anywhere in(?: the)?", "reside in(?: the)?", "residing in(?: the)?", "residents? of(?: the)?", "must (?:be )?(?:based|located|living) in(?: the)?",
+  "must live in(?: the)?", "only (?:in|from)(?: the)?", "legally authori[sz]ed to work in(?: the)?", "work authori[sz]ation (?:in|for)(?: the)?",
+  "de qualquer lugar d[oa]", "em qualquer lugar d[oa]", "residir n[oa]", "morar n[oa]", "residente n[oa]", "somente n[oa]", "apenas n[oa]",
+];
+const normalizar = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+let RE_EXIGE = null;
+/** true si el texto exige vivir o trabajar desde otro país (y no menciona el país del candidato). */
+export function exigeOtroPais(texto, perfil) {
+  const t = " " + normalizar(texto || "").replace(/\s+/g, " ") + " ";
+  const propio = paisEn(perfil.pais);
+  if (!propio) return false;
+  const nombresPropios = (PAISES_TEXTO[propio] || [propio]).map(normalizar);
+  if (nombresPropios.some(n => new RegExp(`(^|[^a-z])${n.replace(/[.]/g, "\\.")}([^a-z]|$)`).test(t))) return false;
+  if (!RE_EXIGE) {
+    const paises = Object.values(PAISES_TEXTO).flat().map(normalizar).map(n => n.replace(/[.]/g, "\\."));
+    const antes = ANTES.map(normalizar);
+    const fin = `(?:${paises.join("|")})`;
+    RE_EXIGE = new RegExp(`(?:^|[^a-z])(?:${antes.join("|")}) ${fin}(?=[^a-z]|$)|(?:^|[^a-z])${fin} only(?=[^a-z]|$)`);
+  }
+  return RE_EXIGE.test(t);
 }
 
 export function textoPlano(html) {

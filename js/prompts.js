@@ -42,7 +42,9 @@ NO es elegible si: el remoto está restringido a otro país o región que no inc
 o es presencial/híbrido en un lugar que no está en la lista anterior.
 Sé ESTRICTO: "elegible": true SOLO si hay evidencia de que acepta candidatos desde ${p.pais || "su país"}: lo menciona a él,
 a su región (${p.region || "LATAM"}) o a países de esa región, dice "worldwide"/"anywhere"/"cualquier país", o la fuente es un portal
-de empleo solo de esa región (por ejemplo Get on Board para Latinoamérica). Si la oferta dice solo "Remote" sin decir
+de empleo solo de esa región (por ejemplo Get on Board para Latinoamérica) y el texto no limita a otro país. Una restricción
+concreta en el texto ("desde cualquier lugar de Colombia", "residir en México", "US only", contrato o beneficios locales de
+otro país) manda sobre la etiqueta "LATAM" o "Remoto": eso es false. Si la oferta dice solo "Remote" sin decir
 desde dónde, o la empresa contrata en otro país, usa false con el motivo "No indica que acepte candidatos desde ${p.pais || "tu país"}".`;
 }
 
@@ -116,7 +118,7 @@ Cómo buscar (máximo 6 búsquedas):
 Devuelve SOLO este JSON (máximo 8 ofertas, las más relevantes primero; [] si no encontraste ninguna real):
 {"ofertas": [{
   "titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
-  "restriccion_remoto": "a qué países/regiones está abierto el remoto, si lo dice",
+  "restriccion_remoto": "desde qué países/regiones se puede trabajar, según TODO el texto (ej. 'solo Colombia' si dice 'desde cualquier lugar de Colombia', aunque la etiqueta diga LATAM)",
   "url": "enlace directo a la oferta", "fuente": "sitio donde está publicada",
   "fecha": "fecha de publicación si aparece", "salario": "", "idioma": "es|en|pt",
   "resumen": "2-3 frases con responsabilidades y requisitos clave"
@@ -146,7 +148,10 @@ de 6 semanas, o que claramente no sean elegibles para el candidato.
 
 Devuelve SOLO este JSON (el campo "r" es el número del resultado de donde sale la oferta):
 {"ofertas": [{"r": 0, "titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
-  "restriccion_remoto": "", "fuente": "sitio", "fecha": "", "salario": "", "resumen": "2 frases con lo principal"}]}`;
+  "restriccion_remoto": "", "fuente": "sitio", "fecha": "", "salario": "", "resumen": "2 frases con lo principal"}]}
+En "restriccion_remoto" pon desde qué países o regiones se puede trabajar según TODO el texto del resultado: si dice
+"desde cualquier lugar de Colombia" o "must reside in Mexico", escribe "solo Colombia" / "solo México" aunque la etiqueta diga LATAM.
+Si el resultado menciona una restricción de país, inclúyela también en el "resumen".`;
 }
 
 // ---------- Ranking rápido ----------
