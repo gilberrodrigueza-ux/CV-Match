@@ -340,7 +340,9 @@ Evalúa:
    o desordenado, tecnologías o certificaciones desactualizadas al frente, falta de palabras clave del mercado, huecos o
    saltos sin explicar, idioma, formato poco legible para ATS (tablas, columnas, gráficos), datos de contacto incompletos.
    Para cada uno: qué es, por qué perjudica y cómo corregirlo SIN inventar (reordenar, aclarar, quitar, o qué dato real
-   debería agregar el candidato si lo tiene).
+   debería agregar el candidato si lo tiene). Si ese punto se cierra estudiando (una tecnología, norma, certificación o
+   idioma que el mercado pide y el candidato no muestra), pon en "aprender" el nombre corto de lo que debe aprender
+   (ej. "Kubernetes", "PMP", "NFPA 70E", "Inglés C1"); si se corrige solo editando el CV, déjalo vacío.
 3. Mejoras rápidas (máximo 6): cambios concretos que puede hacer hoy.
 4. Palabras clave del mercado para sus áreas que NO aparecen en el CV (máximo 10). Son para que el candidato revise si
    realmente las tiene: no las afirmes como suyas.
@@ -348,7 +350,7 @@ Evalúa:
 
 Devuelve SOLO este JSON:
 {"calificacion": 0, "resumen": "", "fuertes": [""],
- "negativos": [{"punto": "", "gravedad": "alta|media|baja", "por_que": "", "como_corregir": ""}],
+ "negativos": [{"punto": "", "gravedad": "alta|media|baja", "por_que": "", "como_corregir": "", "aprender": ""}],
  "mejoras_rapidas": [""], "palabras_clave_faltantes": [""]}`;
 }
 
@@ -398,5 +400,23 @@ Solo incluye URLs que viste en los resultados de búsqueda y que lleven al curso
 
 Devuelve SOLO este JSON:
 {"top5": [{"habilidad": "", "aparece_en_ofertas": 0, "por_que": "", "certificacion_sugerida": "",
+  "cursos": [{"tipo": "fabricante|udemy|coursera|otro", "nombre": "", "plataforma": "", "url": "", "gratis": true}]}]}`;
+}
+
+// ---------- Cursos para puntos débiles del diagnóstico ----------
+export function promptCursos(habilidades) {
+  return `El candidato debe aprender o reforzar estas habilidades:
+${habilidades.map(h => "- " + h).join("\n")}
+
+Para cada habilidad usa la búsqueda web (máximo 2 búsquedas por habilidad) para encontrar cursos CONCRETOS y vigentes,
+uno de cada tipo cuando exista:
+- "fabricante": la formación oficial del fabricante o del organismo que certifica (ej. Microsoft Learn, AWS Skill Builder,
+  Google Cloud Skills Boost, Cisco, Red Hat, Linux Foundation, HashiCorp, PMI, NFPA, ASHRAE, IFMA, Uptime Institute).
+- "udemy": un curso de udemy.com.
+- "coursera": un curso, certificado profesional o especialización de coursera.org.
+Solo incluye URLs que viste en los resultados de búsqueda y que lleven al curso, no a una búsqueda.
+
+Devuelve SOLO este JSON:
+{"habilidades": [{"habilidad": "", "certificacion_sugerida": "",
   "cursos": [{"tipo": "fabricante|udemy|coursera|otro", "nombre": "", "plataforma": "", "url": "", "gratis": true}]}]}`;
 }

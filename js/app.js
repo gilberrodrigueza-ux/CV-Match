@@ -1,10 +1,10 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070741";
-import * as A from "./almacen.js?v=202612070741";
-import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612070741";
-import * as P from "./prompts.js?v=202612070741";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070741";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070741";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070741";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070743";
+import * as A from "./almacen.js?v=202612070743";
+import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612070743";
+import * as P from "./prompts.js?v=202612070743";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070743";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070743";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070743";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -1177,6 +1177,7 @@ function vistaMejorar() {
   </section>` : ""}`;
 
   $("#m-diag").onclick = () => diagnosticar();
+  conectarDiagnostico();
   $("#m-brechas").onclick = () => actualizarBrechas();
   if ($("#m-plan")) $("#m-plan").onclick = () => guardarPlan(t.lista);
   if ($("#m-recalc")) $("#m-recalc").onclick = () => recalcularMatch();
@@ -1184,6 +1185,8 @@ function vistaMejorar() {
 
 function htmlDiagnostico(j) {
   if (!j) return "";
+  const cursosDiag = (perfil.diagnostico && perfil.diagnostico.cursos) || {};
+  const porAprender = habilidadesDiagnostico(j);
   const grav = g => g === "alta" ? "no" : g === "media" ? "parcial" : "pregunta";
   return `<div class="analisis-cab">${insignia(j.calificacion)}<div><h3>Competitividad de tu CV: ${Math.round(j.calificacion || 0)}/100</h3>
       <p>${esc(j.resumen)}</p></div></div>
@@ -1192,11 +1195,57 @@ function htmlDiagnostico(j) {
       <div><h3>Mejoras rápidas</h3><ul>${(j.mejoras_rapidas || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
     </div>
     <h3>Puntos negativos y cómo corregirlos</h3>
-    <ul class="negativos">${(j.negativos || []).map(n => `<li><span class="estado-${grav(n.gravedad)}">${esc(n.gravedad || "")}</span>
-      <strong>${esc(n.punto)}</strong><br><small>${esc(n.por_que)}</small><br>→ ${esc(n.como_corregir)}</li>`).join("")}</ul>
+    <ul class="negativos">${(j.negativos || []).map(n => {
+      const ap = (n.aprender || "").trim();
+      const c = ap && cursosDiag[ap.toLowerCase()];
+      return `<li><span class="estado-${grav(n.gravedad)}">${esc(n.gravedad || "")}</span>
+      <strong>${esc(n.punto)}</strong><br><small>${esc(n.por_que)}</small><br>→ ${esc(n.como_corregir)}
+      ${ap ? `<div class="aprender"><strong>Para cerrarlo, aprende: ${esc(ap)}</strong>${c && c.certificacion_sugerida ? ` · certificación sugerida: ${esc(c.certificacion_sugerida)}` : ""}
+        <ul class="cursos">${ordenarCursos(c && c.cursos).map(x => `<li><span class="etiqueta-curso">${esc(NOMBRE_TIPO_CURSO[tipoCurso(x)])}</span>
+          <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.nombre)}</a> · ${esc(x.plataforma || "")} · ${x.gratis ? "gratis" : "de pago o suscripción"}</li>`).join("")}
+          ${enlacesBusquedaCursos(ap, c && c.cursos)}</ul></div>` : ""}</li>`;
+    }).join("")}</ul>
+    ${porAprender.length ? `<div class="acciones"><button class="secundario" id="m-cursos-diag">${Object.keys(cursosDiag).length ? "Volver a buscar" : "Buscar"} cursos del fabricante, Udemy y Coursera para tus puntos débiles</button>
+      <span class="nota" id="m-cursos-estado"></span></div>` : ""}
     ${(j.palabras_clave_faltantes || []).length ? `<h3>Palabras clave del mercado que no aparecen en tu CV</h3>
       <p class="nota">Agrégalas solo si de verdad las tienes. Si las tienes, confírmalas al adaptar un CV y quedarán guardadas.</p>
       <p class="cv-chips">${j.palabras_clave_faltantes.map(esc).join(" · ")}</p>` : ""}`;
+}
+
+function habilidadesDiagnostico(j) {
+  const vistos = new Set(), lista = [];
+  for (const n of (j && j.negativos) || []) {
+    const h = (n.aprender || "").trim();
+    if (h && !vistos.has(h.toLowerCase())) { vistos.add(h.toLowerCase()); lista.push(h); }
+  }
+  return lista.slice(0, 6);
+}
+
+async function buscarCursosDiagnostico() {
+  const btn = $("#m-cursos-diag"), est = $("#m-cursos-estado");
+  const habilidades = habilidadesDiagnostico(perfil.diagnostico.json);
+  btn.disabled = true; est.textContent = `Buscando cursos para ${habilidades.length} habilidades (1-2 minutos)…`;
+  try {
+    const r = await llamarJSON({
+      perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 5000, herramientas: ["busqueda"],
+      mensaje: P.promptCursos(habilidades), alGastar: gastar,
+    });
+    const cursos = {};
+    for (const x of (r.json && r.json.habilidades) || []) if (x.habilidad) cursos[x.habilidad.trim().toLowerCase()] = x;
+    // por si la IA cambió levemente el nombre: se asocia por orden
+    habilidades.forEach((h, i) => { if (!cursos[h.toLowerCase()] && (r.json.habilidades || [])[i]) cursos[h.toLowerCase()] = r.json.habilidades[i]; });
+    perfil.diagnostico.cursos = cursos;
+    guardar();
+    $("#m-diag-res").innerHTML = htmlDiagnostico(perfil.diagnostico.json);
+    conectarDiagnostico();
+  } catch (e) {
+    manejarError(e);
+    est.textContent = "No se pudo buscar con IA. Usa los enlaces «Buscar más en» de cada punto.";
+  } finally { if ($("#m-cursos-diag")) $("#m-cursos-diag").disabled = false; }
+}
+
+function conectarDiagnostico() {
+  if ($("#m-cursos-diag")) $("#m-cursos-diag").onclick = () => buscarCursosDiagnostico();
 }
 
 function htmlTop5(t, usadas) {
@@ -1251,6 +1300,7 @@ async function diagnosticar() {
     guardar();
     est.textContent = `Revisado el ${fecha(perfil.diagnostico.fecha)}.`;
     $("#m-diag-res").innerHTML = htmlDiagnostico(r.json);
+    conectarDiagnostico();
     btn.textContent = "Volver a revisar";
   } catch (e) { manejarError(e); est.textContent = ""; }
   finally { btn.disabled = false; }
