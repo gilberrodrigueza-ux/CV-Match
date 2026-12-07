@@ -1,8 +1,8 @@
 // Llamadas a la IA directamente desde el navegador, con la clave del propio usuario.
 // Proveedores: Claude (Anthropic) y Gemini (Google). El proveedor se deduce del nombre del modelo.
 
-import * as S from "./servicio.js?v=202612071214";
-import { instruccionIdioma } from "./i18n.js?v=202612071214";
+import * as S from "./servicio.js?v=202612071401";
+import { instruccionIdioma } from "./i18n.js?v=202612071401";
 
 /** true si la web corre como servicio (cuentas e IA incluida) y hay sesión iniciada. */
 export const modoServicio = () => S.activo() && !!S.sesion();
@@ -301,9 +301,23 @@ export async function probarPropio(perfil) {
 }
 
 export async function llamarJSON(opciones) {
-  const r = await llamar({ ...opciones, json: true });
-  const json = extraerJSON(r.texto);
-  if (json !== null) return { ...r, json };
+  // "claves": campos que la respuesta debe traer. Si faltan, casi siempre es una respuesta cortada
+  // (de la que solo se pudo leer un pedazo interno): se repite una vez con más espacio.
+  const claves = opciones.claves || null;
+  const sirve = j => j !== null && typeof j === "object" && (!claves || claves.every(k => k in j));
+  const leer = texto => {
+    const j = extraerJSON(texto, claves);
+    if (j && claves && !sirve(j)) for (const v of Object.values(j)) if (sirve(v)) return v; // {"analisis": {...}}
+    return j;
+  };
+  let r = await llamar({ ...opciones, json: true });
+  let json = leer(r.texto);
+  if (sirve(json)) return { ...r, json };
+  if (claves) {
+    r = await llamar({ ...opciones, json: true, maxTokens: Math.min(Math.round((opciones.maxTokens || 4000) * 1.6), 16000) });
+    json = leer(r.texto);
+    if (sirve(json)) return { ...r, json };
+  }
   // Segundo intento: pedir que repare la salida, con el modelo barato del mismo proveedor.
   const r2 = await llamar({
     ...opciones, herramientas: undefined, contexto: undefined, json: true, tarea: "reparar_json",
@@ -311,26 +325,29 @@ export async function llamarJSON(opciones) {
     mensaje: "Devuelve solo el JSON válido contenido en este texto, sin comentarios:\n\n" + r.texto.slice(0, 30000),
     modelo: proveedorDe(opciones.modelo) === "propio" ? "propio" : modeloBarato(opciones.perfil, proveedorDe(opciones.modelo)),
   });
-  const j2 = extraerJSON(r2.texto);
-  if (j2 === null) throw new ErrorIA("La respuesta de la IA no vino en el formato esperado. Intenta de nuevo.", "formato");
+  const j2 = leer(r2.texto);
+  if (!sirve(j2)) throw new ErrorIA("La respuesta de la IA no vino en el formato esperado. Intenta de nuevo.", "formato");
   return { ...r, json: j2 };
 }
 
-export function extraerJSON(texto) {
+export function extraerJSON(texto, claves = null) {
   if (!texto) return null;
+  const completo = j => !claves || (j && typeof j === "object" && claves.every(k => k in j));
   // 1) Bloque ```json ... ``` si existe
   const bloque = texto.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (bloque) { try { return JSON.parse(bloque[1].trim()); } catch { /* sigue */ } }
-  // 2) Primer objeto o arreglo que sea JSON válido
+  if (bloque) { try { const j = JSON.parse(bloque[1].trim()); if (completo(j)) return j; } catch { /* sigue */ } }
+  // 2) Primer objeto o arreglo que sea JSON válido (con las claves pedidas, si se pidieron)
   const t = texto.replace(/```(?:json)?/gi, "");
+  let primero = null;
   for (let ini = t.search(/[[{]/); ini >= 0 && ini < t.length; ) {
     const r = jsonDesde(t, ini);
-    if (r !== null) return r;
+    if (r !== null && completo(r)) return r;
+    if (r !== null && primero === null) primero = r;
     const sig = t.slice(ini + 1).search(/[[{]/);
     if (sig < 0) break;
     ini = ini + 1 + sig;
   }
-  return null;
+  return primero;
 }
 
 function jsonDesde(t, ini) {

@@ -1,12 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071214";
-import * as A from "./almacen.js?v=202612071214";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071214";
-import * as S from "./servicio.js?v=202612071214";
-import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071214";
-import * as P from "./prompts.js?v=202612071214";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071214";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071214";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071214";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071401";
+import * as A from "./almacen.js?v=202612071401";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071401";
+import * as S from "./servicio.js?v=202612071401";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071401";
+import * as P from "./prompts.js?v=202612071401";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071401";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071401";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071401";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -873,7 +873,7 @@ async function buscar() {
         const lote = nuevas.slice(i, i + 12);
         try {
           const r = await llamarJSON({
-            perfil, tarea: "ranking", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000, senal,
+            perfil, tarea: "ranking", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000, claves: ["ranking"], senal,
             mensaje: P.promptRanking(perfil, lote), alGastar: gastar,
           });
           for (const x of (r.json && r.json.ranking) || []) {
@@ -1040,7 +1040,7 @@ async function analizar(s) {
   const est = $("#a-estado"); est.className = "nota"; est.textContent = "Analizando como lo haría un reclutador (30-60 segundos)…";
   try {
     const r = await llamarJSON({
-      perfil, tarea: "analisis", modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_RECLUTADOR, contexto: P.contextoCV(perfil), maxTokens: 6000,
+      perfil, tarea: "analisis", modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_RECLUTADOR, contexto: P.contextoCV(perfil), maxTokens: 9000, claves: ["puntuacion", "requisitos"],
       mensaje: P.promptAnalisis(perfil, textoOferta(o), textoHechos()), alGastar: gastar,
     });
     s.analisis = r.json;
@@ -1126,7 +1126,7 @@ async function generar(s) {
   try {
     const jd = textoOferta(s.oferta);
     const r = await llamarJSON({
-      perfil, tarea: "cv", modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_REDACTOR, contexto: P.contextoCV(perfil), maxTokens: 12000,
+      perfil, tarea: "cv", modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_REDACTOR, contexto: P.contextoCV(perfil), maxTokens: 12000, claves: ["cv"],
       mensaje: P.promptReescritura(perfil, jd, s.analisis, textoHechos(), idioma, paginas), alGastar: gastar,
     });
     const res = r.json;
@@ -1536,7 +1536,7 @@ async function recalcularMatch() {
       est.textContent = `Recalculando el match… ${i}/${lista.length}`;
       const lote = lista.slice(i, i + 12);
       const r = await llamarJSON({
-        perfil, tarea: "ranking", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000,
+        perfil, tarea: "ranking", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000, claves: ["ranking"],
         mensaje: P.promptRanking(perfil, lote) + "\n\nTen en cuenta también estas respuestas confirmadas del candidato:\n" + textoHechos(),
         alGastar: gastar,
       });
