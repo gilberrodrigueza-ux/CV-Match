@@ -8,6 +8,7 @@ Busca empleos remotos e internacionales que encajan con tu perfil y adapta tu CV
   - búsqueda web con IA (LinkedIn, Indeed, portales de empresas y bolsas locales);
   - bolsas con API pública: Get on Board (tech LATAM), Remotive, Remote OK, Jobicy y Arbeitnow. Himalayas y Working Nomads no permiten que una página web lea sus datos, así que llegan solo por la búsqueda con IA;
   - portales de empleo de las empresas que sigue cada usuario (Greenhouse, Lever, Ashby, SmartRecruiters y Workable), revisados directo y gratis.
+- **Mejorar mi perfil:** diagnóstico del CV como lo vería un reclutador (puntos fuertes, puntos negativos y cómo corregirlos), brechas frente a las ofertas encontradas, Top 5 de habilidades para aprender con cursos, plan de estudio y recálculo del match.
 - **Por cada oferta:** puntaje de match, preguntas sobre lo que el CV no dice, CV adaptado en Word o PDF y carta de presentación.
 
 ## Publicarlo en GitHub Pages (gratis)

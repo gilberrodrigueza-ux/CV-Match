@@ -9,7 +9,7 @@ const kPerfilLS = id => "cvm.perfil." + id;        // formato anterior (localSto
 const kClaveSesion = id => "cvm.key." + id;
 const BD = "cvmatch", ALMACEN = "perfiles";
 
-import * as C from "./cifrado.js?v=202612061337";
+import * as C from "./cifrado.js?v=202612070736";
 
 const memoria = new Map();   // id -> registro tal como se guarda (perfil plano, o {cifrado, sal, iv, datos})
 const abiertos = new Map();  // id -> { perfil, llave } de perfiles con contraseña ya desbloqueados en esta sesión
@@ -110,6 +110,10 @@ export function perfilVacio() {
     vistas: [],       // claves de ofertas ya vistas o descartadas
     historial: [],    // postulaciones con CV generado y estado
     gasto: { usd: 0, llamadas: 0, busquedas: 0, tavily: 0 },
+    diagnostico: null,  // revisión general del CV: fuertes, puntos negativos y mejoras
+    brechasCache: {},   // clave de oferta -> requisitos comparados contra el CV
+    top5: null,         // {fecha, lista}: habilidades a aprender con cursos
+    planEstudio: {},    // habilidad -> {estado, detalle}
   };
 }
 

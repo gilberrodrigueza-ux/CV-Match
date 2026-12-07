@@ -317,3 +317,82 @@ Devuelve SOLO:
  "accesible": true}
 Si la página no se puede abrir o no contiene una oferta, devuelve {"accesible": false}.`;
 }
+
+// ---------- Mejorar mi perfil: diagnóstico del CV ----------
+export const SISTEMA_DIAGNOSTICO = `Eres un reclutador senior y coach de carrera. Revisas un CV con ojo crítico y honesto, como lo
+haría un reclutador en sus primeros 30 segundos y un ATS. Señalas puntos negativos concretos y cómo corregirlos.
+Respondes SIEMPRE en JSON válido, en español.` + REGLA_NO_INVENTAR;
+
+export function promptDiagnostico(p, hechos) {
+  const areas = [...(p.areas || []), ...(p.areasPropias || []).map(a => typeof a === "string" ? a : a.nombre)].join(", ");
+  return `Revisa el CV BASE (al inicio de tus instrucciones) para los puestos que busca el candidato.
+
+Puestos y áreas que busca: ${areas || "(no indicadas)"}
+Nivel: ${p.seniority || "?"} · Dónde quiere trabajar: ${reglaElegibilidad(p).split("\n")[1] || ""}
+
+Hechos que el candidato confirmó (no están en el CV, pero son ciertos):
+${hechos || "(ninguno)"}
+
+Evalúa:
+1. Puntos fuertes (máximo 5): lo que un reclutador valoraría de inmediato.
+2. Puntos negativos (máximo 8), ordenados por gravedad: lo que hace que lo descarten o lo subestimen. Ejemplos:
+   logros sin resultado verificable, perfil genérico, títulos que no coinciden con los puestos que busca, CV demasiado largo
+   o desordenado, tecnologías o certificaciones desactualizadas al frente, falta de palabras clave del mercado, huecos o
+   saltos sin explicar, idioma, formato poco legible para ATS (tablas, columnas, gráficos), datos de contacto incompletos.
+   Para cada uno: qué es, por qué perjudica y cómo corregirlo SIN inventar (reordenar, aclarar, quitar, o qué dato real
+   debería agregar el candidato si lo tiene).
+3. Mejoras rápidas (máximo 6): cambios concretos que puede hacer hoy.
+4. Palabras clave del mercado para sus áreas que NO aparecen en el CV (máximo 10). Son para que el candidato revise si
+   realmente las tiene: no las afirmes como suyas.
+5. Una calificación global de 0 a 100 de qué tan competitivo es el CV para esos puestos, y una frase que la justifique.
+
+Devuelve SOLO este JSON:
+{"calificacion": 0, "resumen": "", "fuertes": [""],
+ "negativos": [{"punto": "", "gravedad": "alta|media|baja", "por_que": "", "como_corregir": ""}],
+ "mejoras_rapidas": [""], "palabras_clave_faltantes": [""]}`;
+}
+
+// ---------- Mejorar mi perfil: brechas por oferta (en lotes) ----------
+export const SISTEMA_BRECHAS = `Eres un reclutador técnico. Comparas los requisitos de cada oferta contra el CV BASE del candidato
+(al inicio de tus instrucciones) y sus respuestas confirmadas, y dices con honestidad qué cumple y qué no.
+Respondes SIEMPRE en JSON válido.`;
+
+export function promptBrechasLote(ofertas, hechos) {
+  const lista = ofertas.map((o, i) => `[${i}] ${o.titulo} — ${o.empresa}\n${(o.descripcion || o.resumen || "").slice(0, 3500)}`).join("\n\n---\n\n");
+  return `Respuestas confirmadas del candidato (lo que tiene y no tiene, aunque no esté en el CV):
+${hechos || "(ninguna)"}
+
+OFERTAS:
+${lista}
+
+Para CADA oferta, lista hasta 10 requisitos concretos (tecnologías, plataformas, herramientas, certificaciones, normas,
+prácticas, idiomas, años de experiencia en algo específico). No incluyas cosas blandas genéricas ("buena comunicación").
+Para cada uno: "habilidad" = nombre corto y estándar (ej. "Kubernetes", "AWS", "PMP", "NFPA 70E", "Inglés C1"),
+"tipo" = obligatorio o deseable, "estado" = cumple (está en el CV o confirmado), parcial, o falta.
+
+Devuelve SOLO este JSON: {"ofertas": [{"i": 0, "requisitos": [{"habilidad": "", "tipo": "obligatorio", "estado": "falta"}]}]}`;
+}
+
+// ---------- Mejorar mi perfil: Top 5 habilidades ----------
+export const SISTEMA_TOP = `Eres un mentor de carrera. Agrupas habilidades sinónimas y priorizas qué aprender según la demanda
+real observada en las ofertas. Respondes SIEMPRE en JSON válido en español.`;
+
+export function promptTop5(brechas, hechos, conBusqueda) {
+  return `Estas son las brechas (requisitos que el candidato NO cumple o cumple en parte) detectadas al comparar ofertas
+relevantes contra su CV, con su peso (obligatorio > deseable; más peso en ofertas donde casi encaja) y en cuántas ofertas
+aparecen ("decisiva" = obligatoria en una oferta donde su match es 60-85: cerrarla lo vuelve candidato fuerte):
+${brechas}
+
+Hechos confirmados del candidato (para no recomendar lo que ya domina):
+${hechos || "(ninguno)"}
+
+Agrupa sinónimos (ej. "K8s", "Kubernetes", "AKS" → "Kubernetes") y devuelve el TOP 5 de habilidades que debe aprender,
+ordenadas por impacto en su empleabilidad.
+${conBusqueda ? `Para cada habilidad usa la búsqueda web para encontrar 2 o 3 cursos CONCRETOS y vigentes: prioriza la formación
+gratuita del fabricante o del organismo que certifica, luego Coursera, edX, LinkedIn Learning y Udemy. Solo incluye
+URLs que viste en los resultados de búsqueda.` : `No incluyas URLs de cursos (deja "cursos" vacío).`}
+
+Devuelve SOLO este JSON:
+{"top5": [{"habilidad": "", "aparece_en_ofertas": 0, "por_que": "", "certificacion_sugerida": "",
+  "cursos": [{"nombre": "", "plataforma": "", "url": "", "gratis": true}]}]}`;
+}

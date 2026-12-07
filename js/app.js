@@ -1,10 +1,10 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612061337";
-import * as A from "./almacen.js?v=202612061337";
-import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612061337";
-import * as P from "./prompts.js?v=202612061337";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612061337";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612061337";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612061337";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070736";
+import * as A from "./almacen.js?v=202612070736";
+import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612070736";
+import * as P from "./prompts.js?v=202612070736";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070736";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070736";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070736";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -48,7 +48,7 @@ function manejarError(e) {
 }
 
 // ---------------------------------------------------------------- enrutador
-const VISTAS = { inicio: vistaInicio, asistente: vistaAsistente, buscar: vistaBuscar, adaptar: vistaAdaptar, historial: vistaHistorial, perfil: vistaPerfil };
+const VISTAS = { inicio: vistaInicio, asistente: vistaAsistente, buscar: vistaBuscar, adaptar: vistaAdaptar, historial: vistaHistorial, perfil: vistaPerfil, mejorar: vistaMejorar };
 
 function ir(ruta) { location.hash = "#/" + ruta; }
 
@@ -1038,6 +1038,11 @@ async function generar(s) {
       titulo: s.oferta.titulo || s.analisis.puesto, empresa: s.oferta.empresa || s.analisis.empresa, url: s.oferta.url,
       puntaje: s.analisis.puntuacion, idioma, cv: res.cv, carta: textoCarta,
       incluidas: res.palabras_clave_incluidas || [], noIncluidas: res.palabras_clave_no_incluidas || [],
+      // brechas de esta oferta para «Mejorar mi perfil»
+      brechas: (s.analisis.requisitos || []).map(r => ({
+        habilidad: r.requisito, tipo: r.tipo === "obligatorio" ? "obligatorio" : "deseable",
+        estado: /^cumple/.test(r.estado || "") ? "cumple" : r.estado === "parcial" ? "parcial" : "falta",
+      })),
       oferta: { ...s.oferta, descripcion: (s.oferta.descripcion || "").slice(0, 6000) },
     };
     perfil.historial.unshift(entrada);
@@ -1115,6 +1120,261 @@ function vistaHistorial(id) {
     if (!confirm("¿Borrar esta postulación y su CV generado?")) return;
     perfil.historial = perfil.historial.filter(h => h.id !== b.dataset.id); guardar(); vistaHistorial();
   });
+}
+
+// ---------------------------------------------------------------- mejorar mi perfil
+const ESTADOS_PLAN = ["pendiente", "en curso", "terminado"];
+
+function vistaMejorar() {
+  const d = perfil.diagnostico;
+  const t = perfil.top5;
+  const { cnt, det, usadas } = calcularBrechas();
+  const candidatas = ofertasParaBrechas();
+  const pendientes = candidatas.filter(o => !perfil.brechasCache[o.clave]).length;
+  app.innerHTML = `
+  <section class="tarjeta">
+    <h1>Mejorar mi perfil</h1>
+    <p class="nota">Dos miradas: cómo ve un reclutador tu CV hoy (puntos fuertes, puntos negativos y cómo corregirlos), y qué te piden las
+      ofertas que encontraste y todavía no tienes. Nada de esto cambia tu CV solo: tú decides qué corregir y qué aprender.</p>
+  </section>
+
+  <section class="tarjeta">
+    <div class="titulo-accion"><h2>Diagnóstico de tu CV</h2>
+      <button class="${d ? "secundario" : "primario"}" id="m-diag">${d ? "Volver a revisar" : "Revisar mi CV"}</button></div>
+    <p class="nota" id="m-diag-estado">${d ? `Revisado el ${fecha(d.fecha)}.` : "Una revisión cuesta unos centavos con Claude Sonnet o es gratis con la capa gratis de Gemini."}</p>
+    <div id="m-diag-res">${d ? htmlDiagnostico(d.json) : ""}</div>
+  </section>
+
+  <section class="tarjeta">
+    <div class="titulo-accion"><h2>Lo que te piden las ofertas y no tienes</h2>
+      <button class="primario" id="m-brechas">${t ? "Actualizar" : "Calcular"} brechas y Top 5</button></div>
+    <p class="nota">Compara cada oferta relevante (match de 40 o más, para tu ubicación) contra tu CV y tus respuestas confirmadas.
+      Pesan más los requisitos obligatorios, las ofertas donde casi encajas (match 60-85) y las ofertas a las que generaste CV.
+      Lo que ya confirmaste que dominas no cuenta. ${candidatas.length ? `${candidatas.length} ofertas relevantes, ${pendientes} sin comparar todavía.` : "Primero haz una búsqueda o genera un CV."}</p>
+    <ol id="m-progreso" class="progreso" hidden></ol>
+    <div id="m-top5">${t ? htmlTop5(t, usadas) : ""}</div>
+    ${cnt.size ? `<details><summary>Todas las brechas (${usadas} ofertas comparadas)</summary>
+      <div class="tabla-envoltura"><table class="tabla">
+        <thead><tr><th>Habilidad</th><th>Peso</th><th>Ofertas</th><th>Obligatoria en</th><th title="Obligatoria en ofertas donde tu match es 60-85: cerrarla te vuelve candidato fuerte">Decisiva en</th></tr></thead>
+        <tbody>${[...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([h, w]) => `<tr><td>${esc(h)}</td><td>${w.toFixed(1)}</td>
+          <td>${det[h].ofertas.size}</td><td>${det[h].obligatorio}</td><td>${det[h].decisivas}</td></tr>`).join("")}</tbody>
+      </table></div></details>` : ""}
+  </section>
+
+  ${t && t.lista.length ? `<section class="tarjeta">
+    <h2>Mi plan de estudio</h2>
+    <p class="nota">Marca tu avance. Al poner <strong>terminado</strong> con el detalle real (curso, certificación, fecha), se guarda como
+      respuesta confirmada: entra en tus próximos CVs y puedes recalcular el match de tus ofertas.</p>
+    <div class="plan">${t.lista.map((s, i) => {
+      const a = perfil.planEstudio[s.habilidad] || {};
+      return `<div class="plan-fila"><label class="campo"><span>${esc(s.habilidad)}</span>
+        <select data-i="${i}" class="plan-estado">${ESTADOS_PLAN.map(e => `<option ${(a.estado || "pendiente") === e ? "selected" : ""}>${e}</option>`).join("")}</select></label>
+        <label class="campo"><span>Detalle real</span><input class="plan-detalle" data-i="${i}" value="${esc(a.detalle || "")}" placeholder="Ej. Curso de 30 h en Coursera, terminado en marzo 2027"></label></div>`;
+    }).join("")}</div>
+    <div class="acciones"><button class="primario" id="m-plan">Guardar avance</button>
+      ${Object.values(perfil.planEstudio).some(v => v.estado === "terminado") ? `<button class="secundario" id="m-recalc">Recalcular el match de mis ofertas</button>` : ""}
+      <span class="nota" id="m-plan-estado"></span></div>
+  </section>` : ""}`;
+
+  $("#m-diag").onclick = () => diagnosticar();
+  $("#m-brechas").onclick = () => actualizarBrechas();
+  if ($("#m-plan")) $("#m-plan").onclick = () => guardarPlan(t.lista);
+  if ($("#m-recalc")) $("#m-recalc").onclick = () => recalcularMatch();
+}
+
+function htmlDiagnostico(j) {
+  if (!j) return "";
+  const grav = g => g === "alta" ? "no" : g === "media" ? "parcial" : "pregunta";
+  return `<div class="analisis-cab">${insignia(j.calificacion)}<div><h3>Competitividad de tu CV: ${Math.round(j.calificacion || 0)}/100</h3>
+      <p>${esc(j.resumen)}</p></div></div>
+    <div class="dos-col">
+      <div><h3>Puntos fuertes</h3><ul>${(j.fuertes || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+      <div><h3>Mejoras rápidas</h3><ul>${(j.mejoras_rapidas || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+    </div>
+    <h3>Puntos negativos y cómo corregirlos</h3>
+    <ul class="negativos">${(j.negativos || []).map(n => `<li><span class="estado-${grav(n.gravedad)}">${esc(n.gravedad || "")}</span>
+      <strong>${esc(n.punto)}</strong><br><small>${esc(n.por_que)}</small><br>→ ${esc(n.como_corregir)}</li>`).join("")}</ul>
+    ${(j.palabras_clave_faltantes || []).length ? `<h3>Palabras clave del mercado que no aparecen en tu CV</h3>
+      <p class="nota">Agrégalas solo si de verdad las tienes. Si las tienes, confírmalas al adaptar un CV y quedarán guardadas.</p>
+      <p class="cv-chips">${j.palabras_clave_faltantes.map(esc).join(" · ")}</p>` : ""}`;
+}
+
+function htmlTop5(t, usadas) {
+  return `<h3>Top 5 habilidades que te conviene aprender <small>(actualizado el ${fecha(t.fecha)}, ${usadas} ofertas)</small></h3>
+    <ol class="top5">${t.lista.map(s => `<li>
+      <strong>${esc(s.habilidad)}</strong> <small>· aparece en ${esc(s.aparece_en_ofertas ?? "?")} ofertas</small>
+      <p>${esc(s.por_que)}</p>
+      ${s.certificacion_sugerida ? `<p><strong>Certificación sugerida:</strong> ${esc(s.certificacion_sugerida)}</p>` : ""}
+      <ul>${(s.cursos || []).filter(c => urlSegura(c.url)).map(c => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.nombre)}</a>
+        · ${esc(c.plataforma || "")} · ${c.gratis ? "gratis" : "de pago o suscripción"}</li>`).join("")}
+        ${enlacesBusquedaCursos(s.habilidad)}</ul>
+    </li>`).join("")}</ol>`;
+}
+
+function enlacesBusquedaCursos(h) {
+  const q = encodeURIComponent(h);
+  return `<li class="nota">Buscar más: <a href="https://www.coursera.org/search?query=${q}" target="_blank" rel="noopener noreferrer">Coursera</a> ·
+    <a href="https://www.edx.org/search?q=${q}" target="_blank" rel="noopener noreferrer">edX</a> ·
+    <a href="https://www.udemy.com/courses/search/?q=${q}" target="_blank" rel="noopener noreferrer">Udemy</a> ·
+    <a href="https://www.linkedin.com/learning/search?keywords=${q}" target="_blank" rel="noopener noreferrer">LinkedIn Learning</a></li>`;
+}
+
+async function diagnosticar() {
+  const btn = $("#m-diag"), est = $("#m-diag-estado");
+  btn.disabled = true; est.className = "nota"; est.textContent = "Revisando tu CV como lo haría un reclutador (30-60 segundos)…";
+  try {
+    const r = await llamarJSON({
+      perfil, modelo: perfil.modeloRedaccion, sistema: P.SISTEMA_DIAGNOSTICO, contexto: P.contextoCV(perfil), maxTokens: 5000,
+      mensaje: P.promptDiagnostico(perfil, textoHechos()), alGastar: gastar,
+    });
+    perfil.diagnostico = { fecha: new Date().toISOString(), json: r.json };
+    guardar();
+    est.textContent = `Revisado el ${fecha(perfil.diagnostico.fecha)}.`;
+    $("#m-diag-res").innerHTML = htmlDiagnostico(r.json);
+    btn.textContent = "Volver a revisar";
+  } catch (e) { manejarError(e); est.textContent = ""; }
+  finally { btn.disabled = false; }
+}
+
+function ofertasParaBrechas() {
+  const enHistorial = new Set(perfil.historial.map(h => h.ofertaId));
+  return perfil.ofertas.filter(o => (o.puntaje ?? 0) >= 40 && o.elegible !== false && !enHistorial.has(o.id)
+    && (o.descripcion || o.resumen || "").length >= 150);
+}
+
+/** Suma las brechas de las ofertas comparadas y de las postulaciones (pesos como en la app de escritorio). */
+function calcularBrechas() {
+  const cnt = new Map(), det = {};
+  const confirmadas = new Set(perfil.hechos.filter(h => h.tiene === "si").map(h => h.requisito.toLowerCase()));
+  const terminadas = new Set(Object.entries(perfil.planEstudio).filter(([, v]) => v.estado === "terminado").map(([k]) => k.toLowerCase()));
+  const sumar = (h, tipo, estado, peso, match, oferta) => {
+    h = (h || "").trim();
+    if (!h || estado === "cumple" || confirmadas.has(h.toLowerCase()) || terminadas.has(h.toLowerCase())) return;
+    const w = (tipo === "obligatorio" ? 2 : 1) * (estado === "parcial" ? 0.5 : 1) * peso;
+    cnt.set(h, (cnt.get(h) || 0) + w);
+    const d = det[h] = det[h] || { ofertas: new Set(), obligatorio: 0, decisivas: 0 };
+    d.ofertas.add(oferta);
+    d.obligatorio += tipo === "obligatorio";
+    d.decisivas += tipo === "obligatorio" && match >= 60 && match <= 85 ? 1 : 0;
+  };
+  let usadas = 0;
+  for (const o of ofertasParaBrechas()) {
+    const c = perfil.brechasCache[o.clave];
+    if (!c) continue;
+    usadas++;
+    const m = o.puntaje || 0, peso = m >= 60 && m <= 85 ? 1.5 : m > 85 ? 1.2 : 0.6;
+    for (const r of c.requisitos || []) sumar(r.habilidad, r.tipo, r.estado, peso, m, o.clave);
+  }
+  // Postulaciones con CV generado: pesan el doble
+  for (const h of perfil.historial) {
+    if (!(h.brechas || []).length) continue;
+    usadas++;
+    for (const r of h.brechas) sumar(r.habilidad, r.tipo, r.estado, 2, h.puntaje || 0, h.id);
+  }
+  return { cnt, det, usadas };
+}
+
+async function actualizarBrechas() {
+  const btn = $("#m-brechas"); btn.disabled = true;
+  const prog = $("#m-progreso"); prog.hidden = false; prog.innerHTML = "";
+  const paso = t => { const li = document.createElement("li"); li.textContent = t; prog.appendChild(li); return li; };
+  try {
+    const pend = ofertasParaBrechas().filter(o => !perfil.brechasCache[o.clave])
+      .sort((a, b) => (b.puntaje || 0) - (a.puntaje || 0)).slice(0, 40);
+    if (pend.length) {
+      const li = paso(`Comparando ${pend.length} ofertas contra tu CV…`);
+      for (let i = 0; i < pend.length; i += 5) {
+        const lote = pend.slice(i, i + 5);
+        try {
+          const r = await llamarJSON({
+            perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_BRECHAS, contexto: P.contextoCV(perfil), maxTokens: 5000,
+            mensaje: P.promptBrechasLote(lote, textoHechos()), alGastar: gastar,
+          });
+          for (const x of (r.json && r.json.ofertas) || []) {
+            const o = lote[x.i];
+            if (o) perfil.brechasCache[o.clave] = { fecha: new Date().toISOString(), requisitos: (x.requisitos || []).slice(0, 12) };
+          }
+          guardar();
+        } catch (e) {
+          if (e.tipo === "clave" || e.tipo === "saldo") throw e;
+          paso(`No se pudo comparar un grupo de ofertas: ${e.message}`).className = "error";
+        }
+        li.textContent = `Comparando ofertas contra tu CV… ${Math.min(i + 5, pend.length)}/${pend.length}`;
+      }
+      li.textContent = `✓ ${pend.length} ofertas comparadas.`;
+    }
+    const { cnt, det, usadas } = calcularBrechas();
+    if (!cnt.size) {
+      paso(usadas ? "No hay brechas: cumples o confirmaste todo lo que piden tus ofertas." : "No hay ofertas para comparar. Haz una búsqueda o genera un CV.");
+      return;
+    }
+    const texto = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30)
+      .map(([h, w]) => `- ${h}: peso ${w.toFixed(1)}, en ${det[h].ofertas.size} ofertas, obligatoria en ${det[h].obligatorio}, decisiva en ${det[h].decisivas}`).join("\n");
+    const li = paso("Eligiendo tu Top 5 y buscando cursos…");
+    let r;
+    try {
+      r = await llamarJSON({
+        perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 5000, herramientas: ["busqueda"],
+        mensaje: P.promptTop5(texto, textoHechos(), true), alGastar: gastar,
+      });
+    } catch (e) {
+      if (e.tipo === "clave" || e.tipo === "saldo") throw e;
+      li.textContent = "La búsqueda de cursos no estuvo disponible: armo el Top 5 sin ella (con enlaces para buscar cursos).";
+      r = await llamarJSON({
+        perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 4000,
+        mensaje: P.promptTop5(texto, textoHechos(), false), alGastar: gastar,
+      });
+    }
+    const lista = ((r.json && r.json.top5) || []).slice(0, 5);
+    perfil.top5 = { fecha: new Date().toISOString(), lista };
+    guardar();
+    vistaMejorar();
+  } catch (e) { manejarError(e); }
+  finally { if ($("#m-brechas")) $("#m-brechas").disabled = false; }
+}
+
+function guardarPlan(lista) {
+  let terminados = 0, avisos = [];
+  lista.forEach((s, i) => {
+    let estado = $(`.plan-estado[data-i="${i}"]`).value;
+    const detalle = $(`.plan-detalle[data-i="${i}"]`).value.trim();
+    if (estado === "terminado" && !detalle) { avisos.push(s.habilidad); estado = "en curso"; }
+    perfil.planEstudio[s.habilidad] = { estado, detalle, fecha: new Date().toISOString() };
+    if (estado === "terminado") {
+      terminados++;
+      const k = perfil.hechos.findIndex(h => h.requisito.toLowerCase() === s.habilidad.toLowerCase());
+      const hecho = { requisito: s.habilidad, respuesta: detalle, tiene: "si", fecha: new Date().toISOString() };
+      if (k >= 0) perfil.hechos[k] = hecho; else perfil.hechos.push(hecho);
+    }
+  });
+  guardar();
+  vistaMejorar();
+  const est = $("#m-plan-estado");
+  if (est) est.textContent = `Avance guardado (${terminados} terminado${terminados === 1 ? "" : "s"}).` + (avisos.length ? ` Para marcar terminado escribe el detalle real: ${avisos.join(", ")}.` : "");
+}
+
+async function recalcularMatch() {
+  const btn = $("#m-recalc"); btn.disabled = true;
+  const est = $("#m-plan-estado");
+  const lista = perfil.ofertas.filter(o => o.puntaje != null).slice(0, 120);
+  try {
+    for (let i = 0; i < lista.length; i += 12) {
+      est.textContent = `Recalculando el match… ${i}/${lista.length}`;
+      const lote = lista.slice(i, i + 12);
+      const r = await llamarJSON({
+        perfil, modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_RANKER, maxTokens: 3000,
+        mensaje: P.promptRanking(perfil, lote) + "\n\nTen en cuenta también estas respuestas confirmadas del candidato:\n" + textoHechos(),
+        alGastar: gastar,
+      });
+      for (const x of (r.json && r.json.ranking) || []) {
+        const o = lote[x.i];
+        if (o) Object.assign(o, { puntaje: x.puntaje, elegible: x.elegible, motivo: x.motivo });
+      }
+      guardar();
+    }
+    est.textContent = `Listo: ${lista.length} ofertas recalculadas. Míralas en «Buscar ofertas».`;
+  } catch (e) { manejarError(e); est.textContent = ""; }
+  finally { btn.disabled = false; }
 }
 
 // ---------------------------------------------------------------- arranque

@@ -1,4 +1,4 @@
-@import url("cv.css?v=202612061337");
+@import url("cv.css?v=202612070736");
 /* CV Match web — tinta azul sobre papel frío; el puntaje de match funciona como un sello. */
 :root {
   --tinta: #17233A;
@@ -211,3 +211,13 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .empresa-nueva input:first-child { max-width: 220px; }
 .login { border-top: 1px solid var(--linea); margin-top: 14px; padding-top: 6px; max-width: 420px; }
 .login h3 { margin-top: 8px; }
+
+/* Mejorar mi perfil */
+.titulo-accion { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; }
+.titulo-accion h2 { margin: 0; }
+.negativos { list-style: none; padding: 0; }
+.negativos li { padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.top5 > li { margin: 0 0 16px; }
+.top5 p { margin: 4px 0; }
+.plan-fila { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: 0 16px; }
+@media (max-width: 720px) { .plan-fila { grid-template-columns: 1fr; } }
