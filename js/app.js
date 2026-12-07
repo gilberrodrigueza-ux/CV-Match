@@ -1,10 +1,10 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070743";
-import * as A from "./almacen.js?v=202612070743";
-import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612070743";
-import * as P from "./prompts.js?v=202612070743";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070743";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070743";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070743";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070803";
+import * as A from "./almacen.js?v=202612070803";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612070803";
+import * as P from "./prompts.js?v=202612070803";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070803";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070803";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070803";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -242,7 +242,7 @@ function pintarAsistente(b, paso, editando) {
 }
 
 function validarPaso(paso, b) {
-  if (paso === 0 && !b.apiKey && !b.geminiKey) return "Pega al menos una clave: la de Anthropic (Claude) o la de Google (Gemini).";
+  if (paso === 0 && !b.apiKey && !b.geminiKey && !tieneClave(b, "propio")) return "Configura al menos una IA: la clave de Anthropic (Claude), la de Google (Gemini) o tu propio modelo.";
   if (paso === 0 && b.apiKey && !/^sk-ant-/.test(b.apiKey)) return "La clave de Anthropic debe empezar con sk-ant-.";
   if (paso === 0 && b.geminiKey && b.geminiKey.length < 30) return "La clave de Google parece incompleta.";
   if (paso === 0 && b.tavilyKey && !/^tvly-/.test(b.tavilyKey)) return "La clave de Tavily debe empezar con tvly-.";
@@ -266,7 +266,7 @@ function campoTexto(id, rotulo, valor, o = {}) {
 function pasoClave(c, b) {
   c.innerHTML = `
     <h2>Tus claves de IA</h2>
-    <p>CV Match funciona con <strong>tu propia clave</strong> de una de estas IA, o de las dos. Así pagas solo lo que usas y nadie más ve tus datos. Con las dos puedes, por ejemplo, buscar ofertas con Gemini y escribir el CV con Claude.</p>
+    <p>CV Match funciona con <strong>tu propia clave</strong> de Claude o de Gemini, o con <strong>tu propio modelo</strong> (gratis, por ejemplo Ollama en tu PC). Así pagas solo lo que usas, o nada, y nadie más ve tus datos. Puedes combinarlos: por ejemplo, buscar ofertas con tu propio modelo o con Gemini y escribir el CV con Claude.</p>
     <div class="dos-col">
       <div class="bloque-clave">
         <h3>Claude (Anthropic) <small>— recomendado para escribir el CV</small></h3>
@@ -289,6 +289,21 @@ function pasoClave(c, b) {
         <div class="acciones"><button class="secundario" id="probar-gemini">Probar</button><span id="res-gemini" class="nota"></span></div>
       </div>
     </div>
+    <details class="bloque-clave" ${b.propioUrl ? "open" : ""}>
+      <summary><strong>Mi propio modelo</strong> <small>— opcional: Ollama o LM Studio en tu PC, OpenRouter, Groq u otro compatible con OpenAI</small></summary>
+      <p class="nota">Úsalo para no pagar a Claude ni a Google. Con Ollama o LM Studio tu CV no sale de tu computadora. Estos modelos no buscan en
+        internet: para buscar ofertas agrega Tavily (abajo, gratis) o usa las bolsas de empleo, y para adaptar un CV pega el texto de la oferta.
+        Los modelos que caben en una laptop escriben CVs con menos cuidado: revísalos antes de enviarlos.</p>
+      <div class="rejilla">
+        <label class="campo"><span>Servicio</span><select id="propio-tipo">
+          ${Object.entries(PRESETS_PROPIO).map(([k, v]) => `<option value="${k}" ${presetDe(b) === k ? "selected" : ""}>${v.nombre}</option>`).join("")}</select></label>
+        ${campoTexto("propio-url", "Dirección (termina en /v1)", b.propioUrl, { ph: "http://localhost:11434/v1" })}
+        ${campoTexto("propio-modelo", "Nombre del modelo", b.propioModelo, { ph: "qwen3:14b" })}
+        ${campoTexto("propio-clave", "Clave (si el servicio la pide)", b.propioKey, { tipo: "password", ph: "vacío para Ollama y LM Studio" })}
+      </div>
+      <div id="propio-ayuda" class="nota"></div>
+      <div class="acciones"><button class="secundario" id="probar-propio">Probar</button><span id="res-propio" class="nota"></span></div>
+    </details>
     <div class="bloque-clave">
       <h3>Tavily <small>— opcional: abarata la búsqueda de ofertas</small></h3>
       <p class="nota">Buscador web para IA con 1000 búsquedas gratis al mes. Si lo agregas, CV Match busca las ofertas con Tavily y
@@ -305,6 +320,24 @@ function pasoClave(c, b) {
   $("#clave-gemini").oninput = e => { b.geminiKey = e.target.value.trim(); ajustarModelos(b); };
   $("#recordar").onchange = e => { b.recordarClave = e.target.checked; };
   $("#clave-tavily").oninput = e => { b.tavilyKey = e.target.value.trim(); };
+  const ayudaPropio = () => { $("#propio-ayuda").innerHTML = (PRESETS_PROPIO[$("#propio-tipo").value] || PRESETS_PROPIO.otro).ayuda(); };
+  ayudaPropio();
+  $("#propio-tipo").onchange = e => {
+    const pr = PRESETS_PROPIO[e.target.value];
+    if (pr.url) { $("#propio-url").value = b.propioUrl = pr.url; }
+    if (pr.modelo && !b.propioModelo) { $("#propio-modelo").value = b.propioModelo = pr.modelo; }
+    ayudaPropio(); ajustarModelos(b);
+  };
+  $("#propio-url").oninput = e => { b.propioUrl = e.target.value.trim(); ajustarModelos(b); };
+  $("#propio-modelo").oninput = e => { b.propioModelo = e.target.value.trim(); ajustarModelos(b); };
+  $("#propio-clave").oninput = e => { b.propioKey = e.target.value.trim(); };
+  $("#probar-propio").onclick = async () => {
+    const r = $("#res-propio");
+    if (!tieneClave(b, "propio")) { r.textContent = "Escribe la dirección y el nombre del modelo."; r.className = "nota error"; return; }
+    r.textContent = "Probando… (un modelo local puede tardar en cargar la primera vez)"; r.className = "nota";
+    try { const x = await probarPropio(b); r.textContent = `✓ Responde: «${x.texto.slice(0, 40)}»`; r.className = "nota ok"; }
+    catch (e) { r.textContent = e.message; r.className = "nota error"; }
+  };
   $("#probar-tavily").onclick = async () => {
     const r = $("#res-tavily");
     if (!b.tavilyKey) { r.textContent = "Pega primero la clave."; r.className = "nota error"; return; }
@@ -326,10 +359,43 @@ function pasoClave(c, b) {
   $("#probar-gemini").onclick = () => probar("gemini", "#res-gemini");
 }
 
-// Si un modelo elegido es de un proveedor sin clave, lo cambia por el equivalente del otro.
+// Si un modelo elegido es de un proveedor sin clave, lo cambia por uno de un proveedor configurado.
 function ajustarModelos(b) {
-  if (!tieneClave(b, proveedorDe(b.modeloBusqueda))) b.modeloBusqueda = b.apiKey ? "claude-haiku-5-5" : "gemini-flash-latest";
-  if (!tieneClave(b, proveedorDe(b.modeloRedaccion))) b.modeloRedaccion = b.apiKey ? "claude-sonnet-5-5" : "gemini-flash-latest";
+  const alterno = tipo => b.apiKey ? (tipo === "busqueda" ? "claude-haiku-5-5" : "claude-sonnet-5-5")
+    : b.geminiKey ? "gemini-flash-latest" : tieneClave(b, "propio") ? "propio" : b[tipo === "busqueda" ? "modeloBusqueda" : "modeloRedaccion"];
+  if (!tieneClave(b, proveedorDe(b.modeloBusqueda))) b.modeloBusqueda = alterno("busqueda");
+  if (!tieneClave(b, proveedorDe(b.modeloRedaccion))) b.modeloRedaccion = alterno("redaccion");
+}
+
+const ORIGEN = location.origin;
+const PRESETS_PROPIO = {
+  ollama: { nombre: "Ollama (en esta computadora)", url: "http://localhost:11434/v1", modelo: "qwen3:14b", ayuda: () => `
+    <ol class="instrucciones">
+      <li>Instala Ollama desde <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com</a> y descarga un modelo. En PowerShell:
+        <code>ollama pull qwen3:14b</code> (con 16 GB de RAM o una GPU de 8 GB o más; si tu equipo es más modesto, <code>qwen3:8b</code>).</li>
+      <li>Permite que esta página le hable a Ollama. En PowerShell: <code>setx OLLAMA_ORIGINS "${esc(ORIGEN)}"</code></li>
+      <li>Cierra Ollama desde el ícono junto al reloj y ábrelo de nuevo.</li>
+      <li>Pulsa <b>Probar</b>. Si el navegador pregunta si esta página puede acceder a dispositivos de tu red local, elige <b>Permitir</b>.</li>
+    </ol>` },
+  lmstudio: { nombre: "LM Studio (en esta computadora)", url: "http://localhost:1234/v1", modelo: "", ayuda: () => `
+    <ol class="instrucciones">
+      <li>En LM Studio descarga un modelo (por ejemplo Qwen3 14B) y cárgalo.</li>
+      <li>En <b>Developer</b>, activa <b>Start server</b> y, en la configuración del servidor, <b>Enable CORS</b>.</li>
+      <li>Escribe aquí el nombre del modelo tal como aparece en LM Studio y pulsa <b>Probar</b>. Si el navegador pide acceso a tu red local, elige <b>Permitir</b>.</li>
+    </ol>` },
+  openrouter: { nombre: "OpenRouter (en la nube, hay modelos gratis)", url: "https://openrouter.ai/api/v1", modelo: "meta-llama/llama-3.3-70b-instruct:free", ayuda: () => `
+    <p>Crea una cuenta en <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> y pega la clave. Los modelos que terminan en
+      <code>:free</code> son gratis, con límites diarios. Funciona desde cualquier computadora. Los modelos gratis pueden usar lo que envías para entrenar.</p>` },
+  groq: { nombre: "Groq (en la nube, muy rápido)", url: "https://api.groq.com/openai/v1", modelo: "llama-3.3-70b-versatile", ayuda: () => `
+    <p>Crea una clave en <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. Tiene capa gratis con límites por minuto y por día.</p>` },
+  otro: { nombre: "Otro compatible con OpenAI", url: "", modelo: "", ayuda: () => `
+    <p>Cualquier servicio con el formato de OpenAI (DeepSeek, Mistral, OpenAI…). La dirección debe terminar en <code>/v1</code>.
+      Por seguridad, esta página solo se conecta a: esta computadora, OpenRouter, Groq, DeepSeek, Mistral y OpenAI.</p>` },
+};
+
+function presetDe(b) {
+  const u = b.propioUrl || "";
+  return u.includes(":11434") ? "ollama" : u.includes(":1234") ? "lmstudio" : u.includes("openrouter") ? "openrouter" : u.includes("groq") ? "groq" : u ? "otro" : "ollama";
 }
 
 function pasoCV(c, b) {
@@ -607,9 +673,10 @@ function vistaBuscar() {
       </div>
       <label class="check"><input type="checkbox" id="b-forzar"> Buscar en la web también las áreas buscadas hace menos de ${perfil.horasEntreBusquedas || 6} horas <small>(si no, se omiten para no pagar dos veces por lo mismo)</small></label>
       <p class="nota">${perfil.tavilyKey ? `Búsqueda web con <strong>Tavily</strong> (gratis hasta 1000 búsquedas al mes; usa 1 o 2 por área) y ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])} solo para leer los resultados, que cuesta centavos. Si Tavily falla, se usa la búsqueda de la IA:` : ""}
-        Búsqueda web con ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])}. ${proveedorDe(perfil.modeloBusqueda) === "gemini"
+        ${!puedeUsarWeb(perfil.modeloBusqueda) ? (perfil.tavilyKey ? "Tu propio modelo lee los resultados gratis." : "<strong>Tu propio modelo no busca en internet:</strong> agrega una clave de Tavily (gratis) en Mi perfil para buscar en la web; mientras tanto se usan las bolsas de empleo y las empresas que sigues.")
+        : `Búsqueda web con ${esc(NOMBRE_PROVEEDOR[proveedorDe(perfil.modeloBusqueda)])}. ${proveedorDe(perfil.modeloBusqueda) === "gemini"
         ? "En la capa gratis de Gemini no tiene costo, pero tiene límites diarios."
-        : `Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa (${areas.length} áreas).`} Las bolsas de empleo remoto son gratis.</p>
+        : `Costo aproximado: unos ${dinero(areas.length * (perfil.modeloBusqueda === "claude-haiku-5-5" ? 0.04 : 0.25))} por búsqueda completa (${areas.length} áreas).`}`} Las bolsas de empleo son gratis.</p>
     </details>
     <div class="acciones">
       <button class="primario" id="buscar">Buscar ahora</button>
@@ -739,7 +806,9 @@ async function buscar() {
           }
         }
         // 2) Búsqueda web integrada de la IA (sin Tavily o si Tavily falló).
-        if (!hecho) {
+        if (!hecho && !puedeUsarWeb(perfil.modeloBusqueda)) {
+          paso(`${area.nombre}: búsqueda web omitida: tu propio modelo no busca en internet. Agrega una clave de Tavily (gratis) en Mi perfil para buscar en la web.`).className = "error";
+        } else if (!hecho) {
           const li = paso(`${area.nombre}: buscando en la web con IA (puede tardar 1 minuto)…`);
           try {
             const r = await llamarJSON({

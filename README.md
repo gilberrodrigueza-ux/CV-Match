@@ -45,6 +45,8 @@ Al menos una de estas dos claves:
 - **Claude:** una API key de Anthropic, que se crea en [console.anthropic.com](https://console.anthropic.com/settings/keys), con saldo cargado en **Billing**. Para buscar ofertas con Claude, la búsqueda web debe estar habilitada en la consola.
 - **Gemini:** una clave de Google, que se crea en [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Tiene una capa gratis con límites diarios. En esa capa, Google puede usar los datos enviados para mejorar sus productos, y la app lo advierte.
 
+Opcional, **sin pagar a Claude ni a Google:** en *Mi propio modelo* se configura cualquier servicio compatible con OpenAI: Ollama o LM Studio en la propia PC (gratis y privado), OpenRouter o Groq. Para Ollama hay que permitir el origen de la página (`setx OLLAMA_ORIGINS "https://…github.io"`) y reiniciarlo. Estos modelos no buscan en internet: para buscar ofertas se usa Tavily o las bolsas de empleo.
+
 Opcional: una clave de **Tavily** ([app.tavily.com](https://app.tavily.com), 1000 búsquedas gratis al mes). Con ella, las ofertas se buscan en Tavily y la IA solo lee los resultados, que cuesta mucho menos que la búsqueda web de Claude o Gemini. Si Tavily falla o se acaba el cupo, la app usa sola la búsqueda de la IA.
 
 Con las dos claves, en **Mi perfil → Dónde buscar → Modelos de IA** se puede elegir un modelo para buscar y clasificar ofertas y otro para analizar y escribir el CV. Por ejemplo: Gemini Flash para buscar y Claude Sonnet para el CV.

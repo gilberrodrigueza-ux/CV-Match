@@ -9,7 +9,7 @@ const kPerfilLS = id => "cvm.perfil." + id;        // formato anterior (localSto
 const kClaveSesion = id => "cvm.key." + id;
 const BD = "cvmatch", ALMACEN = "perfiles";
 
-import * as C from "./cifrado.js?v=202612070743";
+import * as C from "./cifrado.js?v=202612070803";
 
 const memoria = new Map();   // id -> registro tal como se guarda (perfil plano, o {cifrado, sal, iv, datos})
 const abiertos = new Map();  // id -> { perfil, llave } de perfiles con contraseña ya desbloqueados en esta sesión
@@ -97,6 +97,7 @@ export function perfilVacio() {
     id: nuevoId(), creado: new Date().toISOString(), version: 1,
     alias: "", nombre: "", email: "", telefono: "", linkedin: "", ciudad: "", pais: "",
     apiKey: "", geminiKey: "", tavilyKey: "", recordarClave: true,
+    propioUrl: "", propioKey: "", propioModelo: "", // mi propio modelo (formato OpenAI)
     cvTexto: "", cvArchivo: "",
     campo: "", areas: [], areasPropias: [], seniority: "", idiomas: "Español nativo",
     modalidades: ["remoto_mundial", "remoto_region"], region: "LATAM", paisesDestino: [],
@@ -195,7 +196,7 @@ export function cargarPerfil(id) {
   if (!p.recordarClave) {
     let k = {};
     try { k = JSON.parse(sessionStorage.getItem(kClaveSesion(id)) || "{}"); } catch { k = {}; }
-    p.apiKey = k.apiKey || ""; p.geminiKey = k.geminiKey || ""; p.tavilyKey = k.tavilyKey || "";
+    p.apiKey = k.apiKey || ""; p.geminiKey = k.geminiKey || ""; p.tavilyKey = k.tavilyKey || ""; p.propioKey = k.propioKey || "";
   }
   return Object.assign(perfilVacio(), p, { id });
 }
@@ -219,8 +220,8 @@ export function guardarPerfil(p) {
   }
   const copia = structuredClone(p);
   if (!p.recordarClave) {
-    sessionStorage.setItem(kClaveSesion(p.id), JSON.stringify({ apiKey: p.apiKey || "", geminiKey: p.geminiKey || "", tavilyKey: p.tavilyKey || "" }));
-    copia.apiKey = ""; copia.geminiKey = ""; copia.tavilyKey = "";
+    sessionStorage.setItem(kClaveSesion(p.id), JSON.stringify({ apiKey: p.apiKey || "", geminiKey: p.geminiKey || "", tavilyKey: p.tavilyKey || "", propioKey: p.propioKey || "" }));
+    copia.apiKey = ""; copia.geminiKey = ""; copia.tavilyKey = ""; copia.propioKey = "";
   } else {
     sessionStorage.removeItem(kClaveSesion(p.id));
   }
@@ -247,7 +248,7 @@ export function cerrarPerfil() { localStorage.removeItem(K_ACTIVO); }
 // Exportar/importar: permite llevar el perfil a otra computadora o hacer respaldo.
 // Si el perfil tiene contraseña, el respaldo sale cifrado con la misma contraseña.
 export async function exportarPerfil(p, incluirClave) {
-  const datos = { ...p, apiKey: incluirClave ? p.apiKey : "", geminiKey: incluirClave ? p.geminiKey : "", tavilyKey: incluirClave ? p.tavilyKey : "" };
+  const datos = { ...p, apiKey: incluirClave ? p.apiKey : "", geminiKey: incluirClave ? p.geminiKey : "", tavilyKey: incluirClave ? p.tavilyKey : "", propioKey: incluirClave ? p.propioKey : "" };
   const abierto = abiertos.get(p.id);
   let contenido;
   if (abierto) {
@@ -275,7 +276,7 @@ export async function importarPerfil(texto, contrasena) {
   }
   const p = Object.assign(perfilVacio(), datos);
   if (listarPerfiles().some(x => x.id === p.id)) p.id = nuevoId();
-  if (!p.apiKey && !p.geminiKey) p.recordarClave = true;
+  if (!p.apiKey && !p.geminiKey && !p.propioKey) p.recordarClave = true;
   if (d.cifrado) await ponerContrasena(p, contrasena);
   else guardarPerfil(p);
   return p;

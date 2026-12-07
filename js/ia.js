@@ -24,20 +24,25 @@ export const MODELOS = [
   { id: "gemini-flash-lite-latest", proveedor: "gemini", nombre: "Gemini Flash-Lite — el más barato de Google" },
   { id: "gemini-flash-latest", proveedor: "gemini", nombre: "Gemini Flash — rápido, con capa gratis" },
   { id: "gemini-pro-latest", proveedor: "gemini", nombre: "Gemini Pro — mejor calidad de Google (de pago)" },
+  { id: "propio", proveedor: "propio", nombre: "Mi propio modelo (Ollama, LM Studio, OpenRouter, Groq…)" },
 ];
 
-export const proveedorDe = modelo => (modelo || "").startsWith("gemini") ? "gemini" : "claude";
-export const NOMBRE_PROVEEDOR = { claude: "Claude (Anthropic)", gemini: "Gemini (Google)" };
+export const proveedorDe = modelo => modelo === "propio" ? "propio" : (modelo || "").startsWith("gemini") ? "gemini" : "claude";
+export const NOMBRE_PROVEEDOR = { claude: "Claude (Anthropic)", gemini: "Gemini (Google)", propio: "tu propio modelo" };
 
 export function tieneClave(perfil, proveedor) {
+  if (proveedor === "propio") return !!(perfil.propioUrl && perfil.propioModelo);
   return proveedor === "gemini" ? !!perfil.geminiKey : !!perfil.apiKey;
 }
 
 /** Modelo barato del proveedor disponible, para tareas simples (leer el CV, extraer una oferta, reparar JSON). */
 export function modeloBarato(perfil, preferido) {
-  const p = preferido || (perfil.apiKey ? "claude" : "gemini");
-  return p === "gemini" ? "gemini-flash-lite-latest" : "claude-haiku-5-5";
+  const p = preferido || (perfil.apiKey ? "claude" : perfil.geminiKey ? "gemini" : "propio");
+  return p === "propio" ? "propio" : p === "gemini" ? "gemini-flash-lite-latest" : "claude-haiku-5-5";
 }
+
+/** Proveedores que pueden buscar o leer páginas web por sí mismos (el propio modelo no). */
+export const puedeUsarWeb = modelo => proveedorDe(modelo) !== "propio";
 
 export class ErrorIA extends Error {
   constructor(msg, tipo) { super(msg); this.tipo = tipo; }
@@ -108,11 +113,11 @@ export async function llamar(o) {
   if (!tieneClave(o.perfil, proveedor)) {
     throw new ErrorIA(`Falta tu clave de ${NOMBRE_PROVEEDOR[proveedor]}. Agrégala en Mi perfil → Claves de IA, o elige modelos del otro proveedor.`, "clave");
   }
-  const r = proveedor === "gemini" ? await llamarGemini(o) : await llamarClaude(o);
-  const p = PRECIOS[o.modelo] || { in: 2, out: 10 };
+  const r = proveedor === "propio" ? await llamarPropio(o) : proveedor === "gemini" ? await llamarGemini(o) : await llamarClaude(o);
+  const p = proveedor === "propio" ? { in: 0, out: 0 } : (PRECIOS[o.modelo] || { in: 2, out: 10 });
   r.costo = r.uso.input_tokens / 1e6 * p.in + r.uso.output_tokens / 1e6 * p.out
     + (r.uso.cache_escritura || 0) / 1e6 * (p.cw ?? p.in) + (r.uso.cache_lectura || 0) / 1e6 * (p.cr ?? p.in)
-    + r.uso.busquedas * PRECIO_BUSQUEDA[proveedor];
+    + r.uso.busquedas * (PRECIO_BUSQUEDA[proveedor] || 0);
   if (o.alGastar) o.alGastar(r.costo, r.uso.busquedas);
   return r;
 }
@@ -208,6 +213,65 @@ async function llamarGemini({ perfil, modelo, sistema, contexto, mensaje, maxTok
   };
 }
 
+// ---------------------------------------------------------------- Mi propio modelo (formato OpenAI)
+// Sirve para Ollama, LM Studio, OpenRouter, Groq, DeepSeek, Mistral, OpenAI y cualquier servicio compatible.
+
+function errorPropio(estado, cuerpo, base) {
+  const t = (cuerpo && (cuerpo.error && (cuerpo.error.message || cuerpo.error) || cuerpo.message)) || "";
+  if (estado === 0) return new ErrorIA(`No se pudo conectar con ${base}. Si es Ollama o LM Studio, revisa que esté abierto y que permita conexiones desde esta página (ver Mi perfil → Claves de IA).`, "red");
+  if (estado === 401 || estado === 403) return new ErrorIA("Tu propio modelo rechazó la clave. Revísala en Mi perfil → Claves de IA.", "clave");
+  if (estado === 404) return new ErrorIA(`No se encontró el modelo o la dirección (${base}). Revisa el nombre del modelo y que la dirección termine en /v1.`, "modelo");
+  if (estado === 429) return new ErrorIA("Tu propio modelo recibió demasiadas solicitudes. Espera un poco.", "limite");
+  return new ErrorIA(`Error de tu propio modelo (${estado}): ${typeof t === "string" ? t : JSON.stringify(t)}`, "otro");
+}
+
+const SIN_FORMATO_JSON = new Set(); // servicios que rechazaron response_format: no se vuelve a enviar
+const baseDe = perfil => (perfil.propioUrl || "").trim().replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
+
+async function llamarPropio({ perfil, sistema, contexto, mensaje, maxTokens = 4000, herramientas, senal, json }) {
+  if (herramientas && herramientas.length) {
+    throw new ErrorIA("Tu propio modelo no puede buscar ni abrir páginas web. Para buscar ofertas usa Tavily o las bolsas de empleo; para una oferta, pega su texto.", "busqueda");
+  }
+  const base = baseDe(perfil);
+  const sis = [contexto, sistema].filter(Boolean).join("\n\n");
+  const cuerpo = {
+    model: perfil.propioModelo, max_tokens: Math.max(maxTokens, 4096), temperature: 0.3, stream: false,
+    messages: [...(sis ? [{ role: "system", content: sis }] : []), { role: "user", content: mensaje }],
+  };
+  if (json && !SIN_FORMATO_JSON.has(base)) cuerpo.response_format = { type: "json_object" };
+  const cabeceras = { "content-type": "application/json" };
+  if (perfil.propioKey) cabeceras.authorization = "Bearer " + perfil.propioKey;
+  if (/openrouter\.ai/.test(base)) { cabeceras["HTTP-Referer"] = location.origin; cabeceras["X-Title"] = "CV Match"; }
+
+  const enviar = async c => {
+    let r;
+    try { r = await fetch(base + "/chat/completions", { method: "POST", headers: cabeceras, body: JSON.stringify(c), signal: senal }); }
+    catch (e) { if (e.name === "AbortError") throw e; throw errorPropio(0, null, base); }
+    const d = await r.json().catch(() => null);
+    return { r, d };
+  };
+  let { r, d } = await enviar(cuerpo);
+  if (!r.ok && r.status === 400 && cuerpo.response_format) {
+    // Algunos servicios no aceptan response_format: se reintenta sin él.
+    delete cuerpo.response_format;
+    SIN_FORMATO_JSON.add(base);
+    ({ r, d } = await enviar(cuerpo));
+  }
+  if (!r.ok) throw errorPropio(r.status, d, base);
+  const msj = ((d && d.choices) || [])[0];
+  let texto = (msj && msj.message && (msj.message.content || "")) || "";
+  // Modelos que "piensan" en voz alta (Qwen, DeepSeek R1…): se quita esa parte.
+  texto = texto.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const u = (d && d.usage) || {};
+  return { texto, uso: { input_tokens: u.prompt_tokens || 0, output_tokens: u.completion_tokens || 0, busquedas: 0 } };
+}
+
+export async function probarPropio(perfil) {
+  const base = baseDe(perfil);
+  const r = await llamarPropio({ perfil, mensaje: "Responde solo: ok", maxTokens: 20 });
+  return { base, texto: r.texto };
+}
+
 export async function llamarJSON(opciones) {
   const r = await llamar({ ...opciones, json: true });
   const json = extraerJSON(r.texto);
@@ -217,7 +281,7 @@ export async function llamarJSON(opciones) {
     ...opciones, herramientas: undefined, contexto: undefined, json: true,
     sistema: "Conviertes texto a JSON válido. Respondes SOLO con el JSON.",
     mensaje: "Devuelve solo el JSON válido contenido en este texto, sin comentarios:\n\n" + r.texto.slice(0, 30000),
-    modelo: modeloBarato(opciones.perfil, proveedorDe(opciones.modelo)),
+    modelo: proveedorDe(opciones.modelo) === "propio" ? "propio" : modeloBarato(opciones.perfil, proveedorDe(opciones.modelo)),
   });
   const j2 = extraerJSON(r2.texto);
   if (j2 === null) throw new ErrorIA("La respuesta de la IA no vino en el formato esperado. Intenta de nuevo.", "formato");
