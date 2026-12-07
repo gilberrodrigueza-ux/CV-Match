@@ -1,12 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070937";
-import * as A from "./almacen.js?v=202612070937";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612070937";
-import * as S from "./servicio.js?v=202612070937";
-import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612070937";
-import * as P from "./prompts.js?v=202612070937";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070937";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070937";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070937";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071214";
+import * as A from "./almacen.js?v=202612071214";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071214";
+import * as S from "./servicio.js?v=202612071214";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071214";
+import * as P from "./prompts.js?v=202612071214";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071214";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071214";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071214";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -891,7 +891,13 @@ async function buscar() {
   finally {
     guardar();
     if (nuevas.length) {
-      // Las no elegibles se guardan igual, pero ocultas por defecto
+      // Solo se guardan las que pueden ser para su ubicación; las que no, quedan como vistas para no volver a traerlas.
+      const descartadas = nuevas.filter(o => !ofertaSirve(o, perfil) && (o.puntaje != null || ubicacionSirve([o.ubicacion, o.restriccion_remoto].filter(Boolean).join(" · "), perfil) === false));
+      if (descartadas.length) {
+        perfil.vistas.push(...descartadas.map(o => o.clave).filter(Boolean));
+        for (const o of descartadas) nuevas.splice(nuevas.indexOf(o), 1);
+        paso(`Se dejaron fuera ${descartadas.length} ofertas que no aceptan candidatos desde ${perfil.pais || "tu país"}.`);
+      }
       nuevas.sort((a, b) => (b.puntaje ?? -1) - (a.puntaje ?? -1));
       perfil.ofertas = [...nuevas, ...perfil.ofertas];
       guardar();
@@ -901,29 +907,29 @@ async function buscar() {
   }
 }
 
-let filtro = { min: 0, soloElegibles: true, texto: "" };
+let filtro = { min: 0, texto: "" };
 
 function pintarResultados() {
   const cont = $("#resultados");
   if (!cont) return;
   if (!perfil.ofertas.length) { cont.innerHTML = ""; return; }
   const t = filtro.texto.toLowerCase();
-  const lista = perfil.ofertas.filter(o =>
+  const sirven = perfil.ofertas.filter(o => ofertaSirve(o, perfil));
+  const ocultas = perfil.ofertas.length - sirven.length;
+  const lista = sirven.filter(o =>
     (o.puntaje ?? 0) >= filtro.min
-    && (!filtro.soloElegibles || o.elegible !== false)
     && (!t || `${o.titulo} ${o.empresa} ${o.ubicacion}`.toLowerCase().includes(t)))
     .sort((a, b) => (b.encontrada || "").slice(0, 10).localeCompare((a.encontrada || "").slice(0, 10)) || (b.puntaje ?? -1) - (a.puntaje ?? -1));
   cont.innerHTML = `
     <div class="filtros tarjeta">
       <label>Match mínimo <input type="range" id="f-min" min="0" max="90" step="10" value="${filtro.min}"> <strong id="f-min-v">${filtro.min}</strong></label>
-      <label class="check"><input type="checkbox" id="f-eleg" ${filtro.soloElegibles ? "checked" : ""}> Ocultar las que no son para tu ubicación</label>
       <input type="search" id="f-texto" placeholder="Filtrar por puesto, empresa o lugar" value="${esc(filtro.texto)}">
-      <span class="nota">${lista.length} de ${perfil.ofertas.length}</span>
+      <span class="nota">${lista.length} de ${sirven.length}</span>
+      ${ocultas ? `<span class="nota">Solo se muestran ofertas abiertas a candidatos desde ${esc(perfil.pais || "tu país")} (${ocultas} ocultas).</span>` : ""}
     </div>
     <ul class="ofertas">${lista.map(tarjetaOferta).join("") || `<li class="nota">Ninguna oferta con estos filtros.</li>`}</ul>`;
   $("#f-min").oninput = e => { filtro.min = +e.target.value; $("#f-min-v").textContent = filtro.min; };
   $("#f-min").onchange = () => pintarResultados();
-  $("#f-eleg").onchange = e => { filtro.soloElegibles = e.target.checked; pintarResultados(); };
   $("#f-texto").onchange = e => { filtro.texto = e.target.value; pintarResultados(); };
   $$(".descartar").forEach(b => b.onclick = () => {
     const i = perfil.ofertas.findIndex(o => o.id === b.dataset.id);
@@ -1406,7 +1412,7 @@ async function diagnosticar() {
 
 function ofertasParaBrechas() {
   const enHistorial = new Set(perfil.historial.map(h => h.ofertaId));
-  return perfil.ofertas.filter(o => (o.puntaje ?? 0) >= 40 && o.elegible !== false && !enHistorial.has(o.id)
+  return perfil.ofertas.filter(o => (o.puntaje ?? 0) >= 40 && ofertaSirve(o, perfil) && !enHistorial.has(o.id)
     && (o.descripcion || o.resumen || "").length >= 150);
 }
 

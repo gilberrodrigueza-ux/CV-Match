@@ -42,11 +42,24 @@ export function ubicacionSirve(ubic, perfil) {
   for (const d of perfil.paisesDestino || []) if (u.includes(paisEn(d))) return true;
   if ((m.has("remoto_region") || m.has("remoto_mundial")) && (REGION_TERMINOS[perfil.region] || []).some(t => u.includes(t))) return true;
   if (/\bonly\b|must (be|reside)|residents? of/.test(u)) return false;
-  if (m.has("remoto_mundial") && ["worldwide", "anywhere", "global", "all countries", "any location"].some(t => u.includes(t))) return true;
+  // "Desde cualquier país" incluye la región del candidato.
+  if ((m.has("remoto_mundial") || m.has("remoto_region")) && ["worldwide", "anywhere", "global", "all countries", "any location", "cualquier país", "todo el mundo"].some(t => u.includes(t))) return true;
   // Menciona otro país o región conocida que no es del candidato: no sirve.
   const conocidos = [...new Set(Object.values(PAISES_EN))].concat(Object.values(REGION_TERMINOS).flat(), [" us ", "usa", " uk ", "india", "philippines", "australia"]);
   if (conocidos.some(t => u.includes(t))) return false;
   return null;
+}
+
+/**
+ * ¿Se muestra esta oferta al candidato? Solo si es para su ubicación: la ubicación lo dice (su país, su región o
+ * "worldwide") o la evaluación con IA confirmó que acepta candidatos desde su país. Si la oferta está
+ * restringida a otro país, o no hay forma de saberlo, no se muestra.
+ */
+export function ofertaSirve(o, perfil) {
+  const donde = [o.ubicacion, o.restriccion_remoto].filter(Boolean).join(" · ");
+  const u = ubicacionSirve(donde, perfil);
+  if (u === false || o.elegible === false) return false;
+  return u === true || o.elegible === true;
 }
 
 export function textoPlano(html) {

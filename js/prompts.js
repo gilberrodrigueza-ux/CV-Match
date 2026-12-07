@@ -39,7 +39,11 @@ export function reglaElegibilidad(p) {
 Solo le sirven: ${ok.map((x, i) => `(${String.fromCharCode(97 + i)}) ${x}`).join("; ")}.
 NO es elegible si: el remoto está restringido a otro país o región que no incluye ${p.pais} (ej. "US only",
 "must reside in EU", "Canada only"), exige residencia/permiso de trabajo de otro país que el candidato no tiene,
-o es presencial/híbrido en un lugar que no está en la lista anterior. Usa null solo si de verdad no se puede saber.`;
+o es presencial/híbrido en un lugar que no está en la lista anterior.
+Sé ESTRICTO: "elegible": true SOLO si hay evidencia de que acepta candidatos desde ${p.pais || "su país"}: lo menciona a él,
+a su región (${p.region || "LATAM"}) o a países de esa región, dice "worldwide"/"anywhere"/"cualquier país", o la fuente es un portal
+de empleo solo de esa región (por ejemplo Get on Board para Latinoamérica). Si la oferta dice solo "Remote" sin decir
+desde dónde, o la empresa contrata en otro país, usa false con el motivo "No indica que acepte candidatos desde ${p.pais || "tu país"}".`;
 }
 
 // ---------- Lectura inicial del CV ----------
@@ -150,7 +154,7 @@ export const SISTEMA_RANKER = `Eres un reclutador que hace un primer filtro ráp
 Eres realista: no infles puntajes. Respondes SOLO con JSON válido.`;
 
 export function promptRanking(p, ofertas) {
-  const lista = ofertas.map((o, i) => `[${i}] ${o.titulo} — ${o.empresa} — ${o.ubicacion || ""} (${o.modalidad || "?"}${o.restriccion_remoto ? "; " + o.restriccion_remoto : ""})
+  const lista = ofertas.map((o, i) => `[${i}] ${o.titulo} — ${o.empresa} — ${o.ubicacion || ""} (${o.modalidad || "?"}${o.restriccion_remoto ? "; " + o.restriccion_remoto : ""}) — fuente: ${o.fuente || "?"}
 ${(o.resumen || o.descripcion || "").slice(0, 700)}`).join("\n\n");
   return `Perfil del candidato:
 ${p.resumenCV || p.cvTexto.slice(0, 3000)}
@@ -165,7 +169,7 @@ ${lista}
 Para cada oferta:
 - "puntaje" 0-100: qué tan bien encaja el perfil (requisitos principales, nivel, industria). 80+ = muy buen
   encaje, 60-79 = encaje razonable con brechas, <60 = poco encaje.
-- "elegible": true/false/null según las reglas de dónde puede trabajar.
+- "elegible": true o false según las reglas de dónde puede trabajar (en la duda, false).
 - "motivo": una frase corta (máximo 20 palabras) en español.
 
 Devuelve SOLO: {"ranking": [{"i": 0, "puntaje": 0, "elegible": true, "motivo": ""}]}`;

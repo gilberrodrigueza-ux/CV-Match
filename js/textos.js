@@ -3015,5 +3015,21 @@ export const TEXTOS = {
 "Tu perfil se guarda cifrado con tu contraseña. Cuando la IA trabaja con tu CV usamos servicios que no entrenan con tus datos.": [
 "Your profile is stored encrypted with your password. When the AI works with your CV we use services that don't train on your data.",
 "Seu perfil fica salvo criptografado com sua senha. Quando a IA trabalha com seu currículo usamos serviços que não treinam com seus dados."
+],
+"Se dejaron fuera": [
+"Left out",
+"Ficaram de fora"
+],
+"ofertas que no aceptan candidatos desde": [
+"jobs that don't accept candidates from",
+"vagas que não aceitam candidatos de"
+],
+"Solo se muestran ofertas abiertas a candidatos desde": [
+"Only jobs open to candidates from",
+"Só são mostradas vagas abertas a candidatos de"
+],
+"ocultas).": [
+"hidden) are shown.",
+"ocultas)."
 ]
 };
