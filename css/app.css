@@ -1,4 +1,4 @@
-@import url("cv.css?v=202612070736");
+@import url("cv.css?v=202612070741");
 /* CV Match web — tinta azul sobre papel frío; el puntaje de match funciona como un sello. */
 :root {
   --tinta: #17233A;
@@ -221,3 +221,6 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .top5 p { margin: 4px 0; }
 .plan-fila { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: 0 16px; }
 @media (max-width: 720px) { .plan-fila { grid-template-columns: 1fr; } }
+.cursos { list-style: none; padding-left: 0; }
+.cursos li { margin: 5px 0; }
+.etiqueta-curso { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 8px; border-radius: 99px; margin-right: 6px; background: var(--cobalto-claro); color: var(--cobalto); }

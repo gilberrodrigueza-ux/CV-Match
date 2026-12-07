@@ -1,10 +1,10 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070736";
-import * as A from "./almacen.js?v=202612070736";
-import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612070736";
-import * as P from "./prompts.js?v=202612070736";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070736";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070736";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070736";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612070741";
+import * as A from "./almacen.js?v=202612070741";
+import { llamar, llamarJSON, probarClave, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR } from "./ia.js?v=202612070741";
+import * as P from "./prompts.js?v=202612070741";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo } from "./fuentes.js?v=202612070741";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612070741";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612070741";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -1205,18 +1205,38 @@ function htmlTop5(t, usadas) {
       <strong>${esc(s.habilidad)}</strong> <small>· aparece en ${esc(s.aparece_en_ofertas ?? "?")} ofertas</small>
       <p>${esc(s.por_que)}</p>
       ${s.certificacion_sugerida ? `<p><strong>Certificación sugerida:</strong> ${esc(s.certificacion_sugerida)}</p>` : ""}
-      <ul>${(s.cursos || []).filter(c => urlSegura(c.url)).map(c => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.nombre)}</a>
+      <ul class="cursos">${ordenarCursos(s.cursos).map(c => `<li><span class="etiqueta-curso">${esc(NOMBRE_TIPO_CURSO[tipoCurso(c)])}</span>
+        <a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.nombre)}</a>
         · ${esc(c.plataforma || "")} · ${c.gratis ? "gratis" : "de pago o suscripción"}</li>`).join("")}
-        ${enlacesBusquedaCursos(s.habilidad)}</ul>
+        ${enlacesBusquedaCursos(s.habilidad, s.cursos)}</ul>
     </li>`).join("")}</ol>`;
 }
 
-function enlacesBusquedaCursos(h) {
+const NOMBRE_TIPO_CURSO = { fabricante: "Oficial del fabricante", udemy: "Udemy", coursera: "Coursera", otro: "Otro" };
+const ORDEN_TIPO_CURSO = ["fabricante", "udemy", "coursera", "otro"];
+
+function tipoCurso(c) {
+  const u = (c.url || "").toLowerCase();
+  if (u.includes("udemy.com")) return "udemy";
+  if (u.includes("coursera.org")) return "coursera";
+  return ORDEN_TIPO_CURSO.includes(c.tipo) ? c.tipo : "otro";
+}
+
+function ordenarCursos(cursos) {
+  return (cursos || []).filter(c => urlSegura(c.url))
+    .sort((a, b) => ORDEN_TIPO_CURSO.indexOf(tipoCurso(a)) - ORDEN_TIPO_CURSO.indexOf(tipoCurso(b)));
+}
+
+/** Enlaces de búsqueda para los tipos de curso que la IA no encontró (siempre funcionan). */
+function enlacesBusquedaCursos(h, cursos) {
   const q = encodeURIComponent(h);
-  return `<li class="nota">Buscar más: <a href="https://www.coursera.org/search?query=${q}" target="_blank" rel="noopener noreferrer">Coursera</a> ·
-    <a href="https://www.edx.org/search?q=${q}" target="_blank" rel="noopener noreferrer">edX</a> ·
-    <a href="https://www.udemy.com/courses/search/?q=${q}" target="_blank" rel="noopener noreferrer">Udemy</a> ·
-    <a href="https://www.linkedin.com/learning/search?keywords=${q}" target="_blank" rel="noopener noreferrer">LinkedIn Learning</a></li>`;
+  const hay = new Set(ordenarCursos(cursos).map(tipoCurso));
+  const enlaces = [];
+  if (!hay.has("fabricante")) enlaces.push(`<a href="https://www.google.com/search?q=${encodeURIComponent(h + " official training free")}" target="_blank" rel="noopener noreferrer">formación oficial del fabricante</a>`);
+  enlaces.push(`<a href="https://www.udemy.com/courses/search/?q=${q}" target="_blank" rel="noopener noreferrer">Udemy</a>`);
+  enlaces.push(`<a href="https://www.coursera.org/search?query=${q}" target="_blank" rel="noopener noreferrer">Coursera</a>`);
+  enlaces.push(`<a href="https://www.linkedin.com/learning/search?keywords=${q}" target="_blank" rel="noopener noreferrer">LinkedIn Learning</a>`);
+  return `<li class="nota">Buscar más en: ${enlaces.join(" · ")}</li>`;
 }
 
 async function diagnosticar() {

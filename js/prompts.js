@@ -388,11 +388,15 @@ ${hechos || "(ninguno)"}
 
 Agrupa sinónimos (ej. "K8s", "Kubernetes", "AKS" → "Kubernetes") y devuelve el TOP 5 de habilidades que debe aprender,
 ordenadas por impacto en su empleabilidad.
-${conBusqueda ? `Para cada habilidad usa la búsqueda web para encontrar 2 o 3 cursos CONCRETOS y vigentes: prioriza la formación
-gratuita del fabricante o del organismo que certifica, luego Coursera, edX, LinkedIn Learning y Udemy. Solo incluye
-URLs que viste en los resultados de búsqueda.` : `No incluyas URLs de cursos (deja "cursos" vacío).`}
+${conBusqueda ? `Para cada habilidad usa la búsqueda web (máximo 2 búsquedas por habilidad) para encontrar cursos CONCRETOS y vigentes,
+uno de cada tipo cuando exista:
+- "fabricante": la formación oficial del fabricante o del organismo que certifica (ej. Microsoft Learn, AWS Skill Builder,
+  Google Cloud Skills Boost, Cisco, Red Hat, Linux Foundation, HashiCorp, PMI, NFPA, ASHRAE, IFMA, Uptime Institute).
+- "udemy": un curso de udemy.com.
+- "coursera": un curso, certificado profesional o especialización de coursera.org.
+Solo incluye URLs que viste en los resultados de búsqueda y que lleven al curso, no a una búsqueda.` : `No incluyas URLs de cursos (deja "cursos" vacío).`}
 
 Devuelve SOLO este JSON:
 {"top5": [{"habilidad": "", "aparece_en_ofertas": 0, "por_que": "", "certificacion_sugerida": "",
-  "cursos": [{"nombre": "", "plataforma": "", "url": "", "gratis": true}]}]}`;
+  "cursos": [{"tipo": "fabricante|udemy|coursera|otro", "nombre": "", "plataforma": "", "url": "", "gratis": true}]}]}`;
 }

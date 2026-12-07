@@ -2,7 +2,7 @@
 // ofertas y luego la IA elegida (Claude o Gemini) solo lee esos resultados, lo que sale mucho más barato
 // que la búsqueda web integrada de la IA. Cada usuario usa su propia clave.
 
-import { ErrorIA } from "./ia.js?v=202612070736";
+import { ErrorIA } from "./ia.js?v=202612070741";
 
 const URL_TAVILY = "https://api.tavily.com/search";
 
