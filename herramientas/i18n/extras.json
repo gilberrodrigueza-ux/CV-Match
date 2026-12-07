@@ -151,8 +151,8 @@
   "hidden) are shown.",
   "ocultas)."
  ],
- "(una por línea, hasta 15)": [
-  "(one per line, up to 15)",
-  "(uma por linha, até 15)"
+ "(separados por coma, hasta 15; las comas dentro de paréntesis no separan)": [
+  "(comma-separated, up to 15; commas inside parentheses don't split)",
+  "(separadas por vírgula, até 15; vírgulas entre parênteses não separam)"
  ]
 }

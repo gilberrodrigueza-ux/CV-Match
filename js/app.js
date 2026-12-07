@@ -1,12 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071433";
-import * as A from "./almacen.js?v=202612071433";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071433";
-import * as S from "./servicio.js?v=202612071433";
-import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071433";
-import * as P from "./prompts.js?v=202612071433";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071433";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071433";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071433";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071435";
+import * as A from "./almacen.js?v=202612071435";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071435";
+import * as S from "./servicio.js?v=202612071435";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071435";
+import * as P from "./prompts.js?v=202612071435";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071435";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071435";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071435";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -531,8 +531,8 @@ function pasoAreas(c, b) {
       <p class="nota">Cada área se busca por separado. Elige las que te interesen.</p>
       <div class="chips">${campo.areas.map(a => `<label class="chip ${b.areas.includes(a.nombre) ? "elegida" : ""}">
         <input type="checkbox" value="${esc(a.nombre)}" ${b.areas.includes(a.nombre) ? "checked" : ""}>${esc(a.nombre)}${a.remoto ? "" : ' <small title="Suele ser presencial">· presencial</small>'}</label>`).join("")}</div>` : ""}
-    <label class="campo"><span>Otras áreas o puestos que quieras buscar <small>(una por línea, hasta 15)</small></span>
-      <textarea id="propias" rows="5" placeholder="Ej.&#10;Capacity Planning Engineer&#10;Cloud migration and modernization (VMware, HCX, hybrid cloud)">${esc((b.areasPropias || []).map(nombreArea).join("\n"))}</textarea></label>`;
+    <label class="campo"><span>Otras áreas o puestos que quieras buscar <small>(separados por coma, hasta 15; las comas dentro de paréntesis no separan)</small></span>
+      <textarea id="propias" rows="3" placeholder="Ej. Capacity Planning Engineer, Cloud migration and modernization (VMware, HCX, hybrid cloud)">${esc((b.areasPropias || []).map(nombreArea).join(", "))}</textarea></label>`;
   $$('input[name="campo"]').forEach(r => r.onchange = () => {
     if (b.campo !== r.value) b.areas = [];
     b.campo = r.value; pasoAreas(c, b);
@@ -543,9 +543,20 @@ function pasoAreas(c, b) {
   });
   $("#propias").oninput = e => {
     const previas = new Map((b.areasPropias || []).map(a => [nombreArea(a), a]));
-    // Una por línea: así un área puede llevar comas, como "Cloud migration (VMware, HCX, hybrid cloud)".
-    b.areasPropias = e.target.value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 15).map(n => previas.get(n) || n);
+    b.areasPropias = separarAreas(e.target.value).slice(0, 15).map(n => previas.get(n) || n);
   };
+}
+
+/** Separa por comas o saltos de línea, sin cortar lo que está entre paréntesis: "Cloud (VMware, HCX), SRE" → 2 áreas. */
+function separarAreas(texto) {
+  const out = []; let actual = "", nivel = 0;
+  for (const ch of texto || "") {
+    if (ch === "(" || ch === "[") nivel++;
+    if ((ch === ")" || ch === "]") && nivel > 0) nivel--;
+    if ((ch === "," || ch === ";" || ch === "\n") && nivel === 0) { out.push(actual); actual = ""; } else actual += ch;
+  }
+  out.push(actual);
+  return out.map(s => s.trim()).filter(Boolean);
 }
 
 function pasoDonde(c, b) {
