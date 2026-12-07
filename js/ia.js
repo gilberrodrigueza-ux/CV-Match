@@ -1,8 +1,8 @@
 // Llamadas a la IA directamente desde el navegador, con la clave del propio usuario.
 // Proveedores: Claude (Anthropic) y Gemini (Google). El proveedor se deduce del nombre del modelo.
 
-import * as S from "./servicio.js?v=202612071409";
-import { instruccionIdioma } from "./i18n.js?v=202612071409";
+import * as S from "./servicio.js?v=202612071433";
+import { instruccionIdioma } from "./i18n.js?v=202612071433";
 
 /** true si la web corre como servicio (cuentas e IA incluida) y hay sesión iniciada. */
 export const modoServicio = () => S.activo() && !!S.sesion();

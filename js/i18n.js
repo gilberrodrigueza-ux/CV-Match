@@ -3,7 +3,7 @@
 // (textos completos y, dentro de frases armadas con datos, los trozos conocidos). El contenido del usuario
 // (CV, ofertas, textos que escribe) no se toca: el CV siempre va en el idioma de la oferta.
 
-import { TEXTOS } from "./textos.js?v=202612071409";
+import { TEXTOS } from "./textos.js?v=202612071433";
 
 export const IDIOMAS = { es: "Español", en: "English", pt: "Português" };
 const K = "cvm.idioma";

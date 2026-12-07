@@ -1,12 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071409";
-import * as A from "./almacen.js?v=202612071409";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071409";
-import * as S from "./servicio.js?v=202612071409";
-import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071409";
-import * as P from "./prompts.js?v=202612071409";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071409";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071409";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071409";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071433";
+import * as A from "./almacen.js?v=202612071433";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071433";
+import * as S from "./servicio.js?v=202612071433";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071433";
+import * as P from "./prompts.js?v=202612071433";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071433";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071433";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071433";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -531,8 +531,8 @@ function pasoAreas(c, b) {
       <p class="nota">Cada área se busca por separado. Elige las que te interesen.</p>
       <div class="chips">${campo.areas.map(a => `<label class="chip ${b.areas.includes(a.nombre) ? "elegida" : ""}">
         <input type="checkbox" value="${esc(a.nombre)}" ${b.areas.includes(a.nombre) ? "checked" : ""}>${esc(a.nombre)}${a.remoto ? "" : ' <small title="Suele ser presencial">· presencial</small>'}</label>`).join("")}</div>` : ""}
-    <label class="campo"><span>Otras áreas o puestos que quieras buscar <small>(separados por coma)</small></span>
-      <input id="propias" value="${esc((b.areasPropias || []).map(nombreArea).join(", "))}" placeholder="Ej. Capacity Planning Engineer, Technical Account Manager"></label>`;
+    <label class="campo"><span>Otras áreas o puestos que quieras buscar <small>(una por línea, hasta 15)</small></span>
+      <textarea id="propias" rows="5" placeholder="Ej.&#10;Capacity Planning Engineer&#10;Cloud migration and modernization (VMware, HCX, hybrid cloud)">${esc((b.areasPropias || []).map(nombreArea).join("\n"))}</textarea></label>`;
   $$('input[name="campo"]').forEach(r => r.onchange = () => {
     if (b.campo !== r.value) b.areas = [];
     b.campo = r.value; pasoAreas(c, b);
@@ -543,7 +543,8 @@ function pasoAreas(c, b) {
   });
   $("#propias").oninput = e => {
     const previas = new Map((b.areasPropias || []).map(a => [nombreArea(a), a]));
-    b.areasPropias = e.target.value.split(",").map(s => s.trim()).filter(Boolean).slice(0, 8).map(n => previas.get(n) || n);
+    // Una por línea: así un área puede llevar comas, como "Cloud migration (VMware, HCX, hybrid cloud)".
+    b.areasPropias = e.target.value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 15).map(n => previas.get(n) || n);
   };
 }
 

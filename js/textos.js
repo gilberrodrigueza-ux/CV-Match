@@ -3031,5 +3031,9 @@ export const TEXTOS = {
 "ocultas).": [
 "hidden) are shown.",
 "ocultas)."
+],
+"(una por línea, hasta 15)": [
+"(one per line, up to 15)",
+"(uma por linha, até 15)"
 ]
 };
