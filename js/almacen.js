@@ -9,7 +9,7 @@ const kPerfilLS = id => "cvm.perfil." + id;        // formato anterior (localSto
 const kClaveSesion = id => "cvm.key." + id;
 const BD = "cvmatch", ALMACEN = "perfiles";
 
-import * as C from "./cifrado.js?v=202612071435";
+import * as C from "./cifrado.js?v=202612102049";
 
 const memoria = new Map();   // id -> registro tal como se guarda (perfil plano, o {cifrado, sal, iv, datos})
 const abiertos = new Map();  // id -> { perfil, llave } de perfiles con contraseña ya desbloqueados en esta sesión
@@ -115,6 +115,8 @@ export function perfilVacio() {
     brechasCache: {},   // clave de oferta -> requisitos comparados contra el CV
     top5: null,         // {fecha, lista}: habilidades a aprender con cursos
     planEstudio: {},    // habilidad -> {estado, detalle}
+    capacitacionExtra: [],  // habilidades agregadas desde una oferta: {habilidad, oferta, fecha}
+    cursosCapacitacion: {}, // habilidad (minúsculas) -> {certificacion_sugerida, cursos} buscados en «Mi capacitación»
   };
 }
 

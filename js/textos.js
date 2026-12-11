@@ -3035,5 +3035,109 @@ export const TEXTOS = {
 "(separados por coma, hasta 15; las comas dentro de paréntesis no separan)": [
 "(comma-separated, up to 15; commas inside parentheses don't split)",
 "(separadas por vírgula, até 15; vírgulas entre parênteses não separam)"
+],
+"Mi capacitación": [
+"My training",
+"Minha capacitação"
+],
+"Ir a Mi capacitación": [
+"Go to My training",
+"Ir para Minha capacitação"
+],
+"Diagnóstico del CV": [
+"CV review",
+"Diagnóstico do currículo"
+],
+"Top 5 de tus ofertas": [
+"Top 5 from your job offers",
+"Top 5 das suas vagas"
+],
+"Agregada desde una oferta": [
+"Added from a job offer",
+"Adicionada a partir de uma vaga"
+],
+"Lo pide la oferta:": [
+"The job offer asks for it:",
+"A vaga pede:"
+],
+"Todo lo que te conviene aprender, en un solo lugar: los puntos débiles del diagnóstico de tu CV, las habilidades que más piden tus ofertas y lo que agregues desde una oferta. Cada una trae cursos del fabricante, Udemy y Coursera, y la certificación sugerida.": [
+"Everything worth learning, in one place: the weak points from your CV review, the skills your job offers ask for most, and anything you add from an offer. Each one comes with vendor, Udemy and Coursera courses, plus the suggested certification.",
+"Tudo o que vale a pena aprender, em um só lugar: os pontos fracos do diagnóstico do seu currículo, as habilidades que suas vagas mais pedem e o que você adicionar a partir de uma vaga. Cada uma traz cursos do fabricante, Udemy e Coursera, e a certificação sugerida."
+],
+"pendientes": [
+"pending",
+"pendentes"
+],
+"terminadas": [
+"completed",
+"concluídas"
+],
+"Buscar cursos con IA": [
+"Find courses with AI",
+"Buscar cursos com IA"
+],
+"habilidades sin cursos todavía.": [
+"skills without courses yet.",
+"habilidades ainda sem cursos."
+],
+"habilidad sin cursos todavía.": [
+"skill without courses yet.",
+"habilidade ainda sem cursos."
+],
+"Aparece en": [
+"Appears in",
+"Aparece em"
+],
+"de tus ofertas.": [
+"of your job offers.",
+"das suas vagas."
+],
+"gratis": [
+"free",
+"grátis"
+],
+"Avance": [
+"Progress",
+"Progresso"
+],
+"Quitar de mi capacitación": [
+"Remove from my training",
+"Remover da minha capacitação"
+],
+"Al poner": [
+"When you set",
+"Ao marcar"
+],
+"Todavía no hay nada que aprender": [
+"Nothing to learn yet",
+"Ainda não há nada para aprender"
+],
+"Para armar tu plan, entra a": [
+"To build your plan, go to",
+"Para montar seu plano, vá para"
+],
+"y pulsa «Revisar mi CV» o «Calcular brechas y Top 5». También puedes agregar una habilidad desde el análisis de cualquier oferta, con el enlace «ver cursos».": [
+"and click “Review my CV” or “Calculate gaps and Top 5”. You can also add a skill from the analysis of any job offer with the “see courses” link.",
+"e clique em “Revisar meu currículo” ou “Calcular lacunas e Top 5”. Você também pode adicionar uma habilidade a partir da análise de qualquer vaga, com o link “ver cursos”."
+],
+"No se pudo buscar con IA. Usa los enlaces «Buscar más en» de cada habilidad.": [
+"Couldn't search with AI. Use the “Search more on” links for each skill.",
+"Não foi possível buscar com IA. Use os links “Buscar mais em” de cada habilidade."
+],
+"Tus cursos, certificaciones sugeridas y avance quedan juntos en «Mi capacitación».": [
+"Your courses, suggested certifications and progress are now together in “My training”.",
+"Seus cursos, certificações sugeridas e progresso ficam juntos em “Minha capacitação”."
+],
+"ver cursos": [
+"see courses",
+"ver cursos"
+],
+"Te falta:": [
+"You're missing:",
+"Falta para você:"
+],
+"Cada enlace la agrega a «Mi capacitación» con cursos para cerrarla.": [
+"Each link adds it to “My training” with courses to close the gap.",
+"Cada link a adiciona a “Minha capacitação” com cursos para fechar a lacuna."
 ]
 };
