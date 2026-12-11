@@ -1,4 +1,4 @@
-@import url("cv.css?v=202612071435");
+@import url("cv.css?v=202612102049");
 /* CV Match web — tinta azul sobre papel frío; el puntaje de match funciona como un sello. */
 :root {
   --tinta: #17233A;
@@ -225,6 +225,21 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .cursos li { margin: 5px 0; }
 .etiqueta-curso { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 8px; border-radius: 99px; margin-right: 6px; background: var(--cobalto-claro); color: var(--cobalto); }
 .aprender { margin-top: 8px; padding: 8px 12px; background: var(--papel); border-radius: 8px; }
+/* Mi capacitación */
+.cap-resumen { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.cap-resumen li { padding: 8px 16px; background: var(--papel); border-radius: 8px; }
+.cap-resumen strong { font-size: 1.4rem; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.capacitacion { list-style: none; padding: 0; margin: 0; }
+.cap-item { padding: 16px 0; border-bottom: 1px solid var(--cobalto-claro); }
+.cap-item:last-child { border-bottom: 0; }
+.cap-item.resaltado { background: var(--cobalto-claro); border-radius: 8px; padding: 16px; }
+.cap-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.cap-cab h3 { margin: 0; }
+.cap-item p { margin: 4px 0; }
+.etiqueta-origen { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 99px; margin-right: 6px; border: 1px solid var(--cobalto); color: var(--cobalto); }
+.ver-cursos { margin-left: 6px; font-size: .85rem; white-space: nowrap; }
+.te-falta { margin-top: 12px; padding: 8px 12px; background: var(--papel); border-radius: 8px; }
+.te-falta small { display: block; color: var(--tinta-2); }
 
 /* ---------- Modo servicio: cuenta, código de recuperación y plan ---------- */
 a.gasto { text-decoration: none; border: 1px solid rgba(201, 210, 230, .45); border-radius: 999px; padding: 2px 10px; }

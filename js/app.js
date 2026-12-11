@@ -1,12 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071435";
-import * as A from "./almacen.js?v=202612071435";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071435";
-import * as S from "./servicio.js?v=202612071435";
-import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071435";
-import * as P from "./prompts.js?v=202612071435";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071435";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071435";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071435";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612102049";
+import * as A from "./almacen.js?v=202612102049";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612102049";
+import * as S from "./servicio.js?v=202612102049";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612102049";
+import * as P from "./prompts.js?v=202612102049";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612102049";
+import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612102049";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612102049";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -52,7 +52,7 @@ function manejarError(e) {
 }
 
 // ---------------------------------------------------------------- enrutador
-const VISTAS = { inicio: vistaInicio, asistente: vistaAsistente, buscar: vistaBuscar, adaptar: vistaAdaptar, historial: vistaHistorial, perfil: vistaPerfil, mejorar: vistaMejorar, plan: vistaPlan };
+const VISTAS = { inicio: vistaInicio, asistente: vistaAsistente, buscar: vistaBuscar, adaptar: vistaAdaptar, historial: vistaHistorial, perfil: vistaPerfil, mejorar: vistaMejorar, capacitacion: vistaCapacitacion, plan: vistaPlan };
 
 function ir(ruta) { location.hash = "#/" + ruta; }
 
@@ -1069,6 +1069,8 @@ function pintarAnalisis(s) {
   const a = s.analisis, d = a.desglose || {};
   const elig = a.elegible === false ? `<p class="alerta">⚠️ Puede que no seas elegible: ${esc(a.motivo_elegibilidad)}</p>`
     : a.elegible ? `<p class="ok">✓ Elegible desde tu ubicación. ${esc(a.motivo_elegibilidad)}</p>` : "";
+  // obligatorios que el candidato confirmó no tener o tiene solo en parte (los «no aparece» todavía se preguntan)
+  const faltan = (a.requisitos || []).filter(r => r.tipo === "obligatorio" && ["no_tiene_confirmado", "parcial"].includes(r.estado)).slice(0, 5);
   $("#a-analisis").innerHTML = `<div class="tarjeta">
     <div class="analisis-cab">${insignia(a.puntuacion)}<div><h2>Match de tu CV actual: ${Math.round(a.puntuacion || 0)}/100</h2>
       <p class="nota">Obligatorios ${d.obligatorios ?? "?"}/50 · Deseables ${d.deseables ?? "?"}/20 · Nivel ${d.seniority ?? "?"}/15 · Industria ${d.industria ?? "?"}/15</p></div></div>
@@ -1081,7 +1083,10 @@ function pintarAnalisis(s) {
     </div>
     <details><summary>Requisitos de la oferta (${(a.requisitos || []).length})</summary>
       <ul class="requisitos">${(a.requisitos || []).map(r => `<li><span class="estado-${estadoClase(r.estado)}">${esc(r.estado.replace(/_/g, " "))}</span>
-        ${esc(r.requisito)} <small>${esc(r.evidencia)}</small></li>`).join("")}</ul></details>
+        ${esc(r.requisito)} <small>${esc(r.evidencia)}</small>
+        ${estadoClase(r.estado) !== "si" ? `<a class="ver-cursos" href="#/capacitacion/${encodeURIComponent(r.requisito)}">ver cursos</a>` : ""}</li>`).join("")}</ul></details>
+    ${faltan.length ? `<p class="te-falta"><strong>Te falta:</strong> ${faltan.map(r => `<a href="#/capacitacion/${encodeURIComponent(r.requisito)}">${esc(r.requisito)}</a>`).join(" · ")}
+      <small>Cada enlace la agrega a «Mi capacitación» con cursos para cerrarla.</small></p>` : ""}
     ${(a.sugerencias || []).length ? `<details><summary>Sugerencias para subir el match</summary><ul>${a.sugerencias.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
   </div>`;
 }
@@ -1277,19 +1282,9 @@ function vistaMejorar() {
       </table></div></details>` : ""}
   </section>
 
-  ${t && t.lista.length ? `<section class="tarjeta">
-    <h2>Mi plan de estudio</h2>
-    <p class="nota">Marca tu avance. Al poner <strong>terminado</strong> con el detalle real (curso, certificación, fecha), se guarda como
-      respuesta confirmada: entra en tus próximos CVs y puedes recalcular el match de tus ofertas.</p>
-    <div class="plan">${t.lista.map((s, i) => {
-      const a = perfil.planEstudio[s.habilidad] || {};
-      return `<div class="plan-fila"><label class="campo"><span>${esc(s.habilidad)}</span>
-        <select data-i="${i}" class="plan-estado">${ESTADOS_PLAN.map(e => `<option ${(a.estado || "pendiente") === e ? "selected" : ""}>${e}</option>`).join("")}</select></label>
-        <label class="campo"><span>Detalle real</span><input class="plan-detalle" data-i="${i}" value="${esc(a.detalle || "")}" placeholder="Ej. Curso de 30 h en Coursera, terminado en marzo 2027"></label></div>`;
-    }).join("")}</div>
-    <div class="acciones"><button class="primario" id="m-plan">Guardar avance</button>
-      ${Object.values(perfil.planEstudio).some(v => v.estado === "terminado") ? `<button class="secundario" id="m-recalc">Recalcular el match de mis ofertas</button>` : ""}
-      <span class="nota" id="m-plan-estado"></span></div>
+  ${t || (d && habilidadesDiagnostico(d.json).length) ? `<section class="tarjeta">
+    <div class="titulo-accion"><h2>Mi plan de estudio</h2><a class="boton primario" href="#/capacitacion">Ir a Mi capacitación</a></div>
+    <p class="nota">Tus cursos, certificaciones sugeridas y avance quedan juntos en «Mi capacitación».</p>
   </section>` : ""}`;
 
   $("#m-diag").onclick = () => diagnosticar();
@@ -1519,7 +1514,7 @@ async function actualizarBrechas() {
   finally { if ($("#m-brechas")) $("#m-brechas").disabled = false; }
 }
 
-function guardarPlan(lista) {
+function guardarPlan(lista, volver = vistaMejorar) {
   let terminados = 0, avisos = [];
   lista.forEach((s, i) => {
     let estado = $(`.plan-estado[data-i="${i}"]`).value;
@@ -1534,9 +1529,144 @@ function guardarPlan(lista) {
     }
   });
   guardar();
-  vistaMejorar();
+  volver();
   const est = $("#m-plan-estado");
   if (est) est.textContent = `Avance guardado (${terminados} terminado${terminados === 1 ? "" : "s"}).` + (avisos.length ? ` Para marcar terminado escribe el detalle real: ${avisos.join(", ")}.` : "");
+}
+
+// ---------------------------------------------------------------- mi capacitación
+// Junta en un solo lugar lo que conviene aprender: los puntos débiles del diagnóstico, el Top 5 de las ofertas
+// y lo que el usuario agregó desde una oferta. Cada habilidad lleva cursos, certificación sugerida y su avance.
+const NOMBRE_ORIGEN = { diagnostico: "Diagnóstico del CV", ofertas: "Top 5 de tus ofertas", oferta: "Agregada desde una oferta" };
+
+function habilidadesCapacitacion() {
+  const mapa = new Map();
+  const extra = perfil.cursosCapacitacion || {};
+  const agregar = (nombre, origen, datos = {}) => {
+    const h = (nombre || "").trim();
+    if (!h) return;
+    const k = h.toLowerCase();
+    const x = mapa.get(k) || { habilidad: h, origenes: [], por_que: "", certificacion_sugerida: "", cursos: [], aparece_en_ofertas: null };
+    if (!x.origenes.includes(origen)) x.origenes.push(origen);
+    if (!x.por_que && datos.por_que) x.por_que = datos.por_que;
+    if (!x.certificacion_sugerida && datos.certificacion_sugerida) x.certificacion_sugerida = datos.certificacion_sugerida;
+    if (x.aparece_en_ofertas == null && datos.aparece_en_ofertas != null) x.aparece_en_ofertas = datos.aparece_en_ofertas;
+    for (const c of datos.cursos || []) if (c && c.url && !x.cursos.some(y => y.url === c.url)) x.cursos.push(c);
+    mapa.set(k, x);
+  };
+  for (const s of (perfil.top5 && perfil.top5.lista) || []) agregar(s.habilidad, "ofertas", s);
+  const d = perfil.diagnostico;
+  if (d && d.json) {
+    const cursosDiag = d.cursos || {};
+    for (const n of d.json.negativos || []) {
+      const ap = (n.aprender || "").trim();
+      if (ap) agregar(ap, "diagnostico", { por_que: n.punto, ...(cursosDiag[ap.toLowerCase()] || {}) });
+    }
+  }
+  for (const e of perfil.capacitacionExtra || []) agregar(e.habilidad, "oferta", { por_que: e.oferta ? `Lo pide la oferta: ${e.oferta}` : "" });
+  // cursos encontrados desde esta vista
+  for (const x of mapa.values()) {
+    const c = extra[x.habilidad.toLowerCase()];
+    if (c) agregar(x.habilidad, x.origenes[0], c);
+  }
+  // primero lo que está en curso, luego pendiente, al final lo terminado
+  const orden = { "en curso": 0, pendiente: 1, terminado: 2 };
+  const estado = h => ((perfil.planEstudio || {})[h] || {}).estado || "pendiente";
+  return [...mapa.values()].sort((a, b) => orden[estado(a.habilidad)] - orden[estado(b.habilidad)]);
+}
+
+function vistaCapacitacion(param) {
+  perfil.planEstudio ||= {};
+  // Desde una oferta: «ver cursos» agrega la habilidad si todavía no está
+  if (param) {
+    const h = param.trim(), k = h.toLowerCase();
+    if (h && !habilidadesCapacitacion().some(x => x.habilidad.toLowerCase() === k)) {
+      perfil.capacitacionExtra ||= [];
+      perfil.capacitacionExtra.push({ habilidad: h.slice(0, 120), oferta: "", fecha: new Date().toISOString() });
+      guardar();
+    }
+  }
+  const lista = habilidadesCapacitacion();
+  const estadoDe = h => (perfil.planEstudio[h] || {}).estado || "pendiente";
+  const cuenta = e => lista.filter(s => estadoDe(s.habilidad) === e).length;
+  const sinCursos = lista.filter(s => estadoDe(s.habilidad) !== "terminado" && !ordenarCursos(s.cursos).length).length;
+  app.innerHTML = `
+  <section class="tarjeta">
+    <h1>Mi capacitación</h1>
+    <p class="nota">Todo lo que te conviene aprender, en un solo lugar: los puntos débiles del diagnóstico de tu CV, las habilidades que más
+      piden tus ofertas y lo que agregues desde una oferta. Cada una trae cursos del fabricante, Udemy y Coursera, y la certificación sugerida.</p>
+    ${lista.length ? `<ul class="cap-resumen">
+      <li><strong>${cuenta("pendiente")}</strong> <span>pendientes</span></li>
+      <li><strong>${cuenta("en curso")}</strong> <span>en curso</span></li>
+      <li><strong>${cuenta("terminado")}</strong> <span>terminadas</span></li></ul>` : ""}
+  </section>
+  ${lista.length ? `<section class="tarjeta">
+    ${sinCursos ? `<div class="acciones"><button class="secundario" id="c-buscar">Buscar cursos con IA</button>
+      <span class="nota" id="c-buscar-estado">${sinCursos} habilidad${sinCursos === 1 ? "" : "es"} sin cursos todavía.</span></div>` : ""}
+    <ol class="capacitacion">${lista.map((s, i) => {
+      const a = perfil.planEstudio[s.habilidad] || {};
+      const resaltar = param && s.habilidad.toLowerCase() === param.trim().toLowerCase();
+      return `<li class="cap-item${resaltar ? " resaltado" : ""}" id="cap-${i}">
+        <div class="cap-cab"><h3>${esc(s.habilidad)}</h3>
+          <span class="cap-origenes">${s.origenes.map(o => `<span class="etiqueta-origen">${esc(NOMBRE_ORIGEN[o])}</span>`).join("")}</span></div>
+        ${s.por_que ? `<p>${esc(s.por_que)}</p>` : ""}
+        ${s.aparece_en_ofertas ? `<p class="nota">Aparece en ${esc(s.aparece_en_ofertas)} de tus ofertas.</p>` : ""}
+        ${s.certificacion_sugerida ? `<p><strong>Certificación sugerida:</strong> ${esc(s.certificacion_sugerida)}</p>` : ""}
+        <ul class="cursos">${ordenarCursos(s.cursos).map(c => `<li><span class="etiqueta-curso">${esc(NOMBRE_TIPO_CURSO[tipoCurso(c)])}</span>
+          <a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.nombre)}</a>
+          · ${esc(c.plataforma || "")} · ${c.gratis ? "gratis" : "de pago o suscripción"}</li>`).join("")}
+          ${enlacesBusquedaCursos(s.habilidad, s.cursos)}</ul>
+        <div class="plan-fila"><label class="campo"><span>Avance</span>
+          <select data-i="${i}" class="plan-estado">${ESTADOS_PLAN.map(e => `<option ${(a.estado || "pendiente") === e ? "selected" : ""}>${e}</option>`).join("")}</select></label>
+          <label class="campo"><span>Detalle real</span><input class="plan-detalle" data-i="${i}" value="${esc(a.detalle || "")}" placeholder="Ej. Curso de 30 h en Coursera, terminado en marzo 2027"></label></div>
+        ${s.origenes.length === 1 && s.origenes[0] === "oferta" ? `<button class="secundario c-quitar" data-h="${esc(s.habilidad)}">Quitar de mi capacitación</button>` : ""}
+      </li>`;
+    }).join("")}</ol>
+    <p class="nota">Al poner <strong>terminado</strong> con el detalle real (curso, certificación, fecha), se guarda como respuesta confirmada:
+      entra en tus próximos CVs y puedes recalcular el match de tus ofertas.</p>
+    <div class="acciones"><button class="primario" id="m-plan">Guardar avance</button>
+      ${Object.values(perfil.planEstudio).some(v => v.estado === "terminado") ? `<button class="secundario" id="m-recalc">Recalcular el match de mis ofertas</button>` : ""}
+      <span class="nota" id="m-plan-estado"></span></div>
+  </section>` : `<section class="tarjeta">
+    <h2>Todavía no hay nada que aprender</h2>
+    <p>Para armar tu plan, entra a <a href="#/mejorar">Mejorar mi perfil</a> y pulsa «Revisar mi CV» o «Calcular brechas y Top 5».
+      También puedes agregar una habilidad desde el análisis de cualquier oferta, con el enlace «ver cursos».</p>
+  </section>`}`;
+  if ($("#m-plan")) $("#m-plan").onclick = () => guardarPlan(lista, vistaCapacitacion);
+  if ($("#m-recalc")) $("#m-recalc").onclick = () => recalcularMatch();
+  if ($("#c-buscar")) $("#c-buscar").onclick = () => buscarCursosCapacitacion(lista);
+  $$(".c-quitar").forEach(b => b.onclick = () => {
+    const k = b.dataset.h.toLowerCase();
+    perfil.capacitacionExtra = (perfil.capacitacionExtra || []).filter(e => e.habilidad.toLowerCase() !== k);
+    guardar();
+    vistaCapacitacion();
+  });
+  if (param) { const r = $(".cap-item.resaltado"); if (r) r.scrollIntoView({ behavior: "smooth", block: "center" }); }
+}
+
+async function buscarCursosCapacitacion(lista) {
+  const btn = $("#c-buscar"), est = $("#c-buscar-estado");
+  const estadoDe = h => ((perfil.planEstudio || {})[h] || {}).estado || "pendiente";
+  const habilidades = lista.filter(s => estadoDe(s.habilidad) !== "terminado" && !ordenarCursos(s.cursos).length).map(s => s.habilidad).slice(0, 6);
+  if (!habilidades.length) return;
+  btn.disabled = true; est.textContent = `Buscando cursos para ${habilidades.length} habilidades (1-2 minutos)…`;
+  try {
+    const r = await llamarJSON({
+      perfil, tarea: "cursos", modelo: perfil.modeloBusqueda, sistema: P.SISTEMA_TOP, maxTokens: 5000, herramientas: ["busqueda"],
+      mensaje: P.promptCursos(habilidades), alGastar: gastar,
+    });
+    const res = (r.json && r.json.habilidades) || [];
+    perfil.cursosCapacitacion ||= {};
+    habilidades.forEach((h, i) => {
+      const x = res.find(y => (y.habilidad || "").trim().toLowerCase() === h.toLowerCase()) || res[i];
+      if (x) perfil.cursosCapacitacion[h.toLowerCase()] = { certificacion_sugerida: x.certificacion_sugerida || "", cursos: x.cursos || [] };
+    });
+    guardar();
+    vistaCapacitacion();
+  } catch (e) {
+    manejarError(e);
+    if ($("#c-buscar-estado")) $("#c-buscar-estado").textContent = "No se pudo buscar con IA. Usa los enlaces «Buscar más en» de cada habilidad.";
+  } finally { if ($("#c-buscar")) $("#c-buscar").disabled = false; }
 }
 
 async function recalcularMatch() {
