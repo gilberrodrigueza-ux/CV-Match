@@ -154,5 +154,53 @@
  "(separados por coma, hasta 15; las comas dentro de paréntesis no separan)": [
   "(comma-separated, up to 15; commas inside parentheses don't split)",
   "(separadas por vírgula, até 15; vírgulas entre parênteses não separam)"
+ ],
+ "Traer la oferta desde tu navegador (LinkedIn y portales donde tienes sesión)": [
+  "Bring the job from your browser (LinkedIn and sites where you're signed in)",
+  "Trazer a vaga do seu navegador (LinkedIn e portais onde você tem sessão)"
+ ],
+ "Arrastra este botón a tu barra de marcadores (en Firefox: Ctrl+Mayús+B muestra la barra):": [
+  "Drag this button to your bookmarks bar (in Firefox, Ctrl+Shift+B shows the bar):",
+  "Arraste este botão para a barra de favoritos (no Firefox, Ctrl+Shift+B mostra a barra):"
+ ],
+ "CV Match: traer oferta": [
+  "CV Match: bring job",
+  "CV Match: trazer vaga"
+ ],
+ "Abre la oferta en LinkedIn (o en cualquier portal) con tu sesión, como siempre.": [
+  "Open the job on LinkedIn (or any site) while signed in, as usual.",
+  "Abra a vaga no LinkedIn (ou em qualquer portal) com sua sessão, como sempre."
+ ],
+ "Toca el marcador. Se abre CV Match con el texto de la oferta listo para analizar.": [
+  "Click the bookmark. CV Match opens with the job text ready to analyze.",
+  "Clique no favorito. O CV Match abre com o texto da vaga pronto para analisar."
+ ],
+ "Si el marcador no encuentra la descripción, selecciona el texto de la oferta con el mouse y vuelve a tocarlo: usa lo que tengas seleccionado. Funciona en Firefox, Chrome y Edge. El texto va directo de esa pestaña a CV Match, sin pasar por ningún servidor.": [
+  "If the bookmark can't find the description, select the job text with the mouse and click it again: it uses your selection. Works in Firefox, Chrome and Edge. The text goes straight from that tab to CV Match, through no server.",
+  "Se o favorito não encontrar a descrição, selecione o texto da vaga com o mouse e clique de novo: ele usa o que estiver selecionado. Funciona no Firefox, Chrome e Edge. O texto vai direto dessa aba para o CV Match, sem passar por nenhum servidor."
+ ],
+ "Funciona con la mayoría de portales. Si alguno no deja leerla (LinkedIn a veces), usa el marcador de abajo o copia y pega el texto.": [
+  "Works with most sites. If one won't let it be read (LinkedIn sometimes), use the bookmark below or copy and paste the text.",
+  "Funciona com a maioria dos portais. Se algum não deixar ler (o LinkedIn às vezes), use o favorito abaixo ou copie e cole o texto."
+ ],
+ "Oferta traída desde tu navegador. Revisa el texto y toca «Analizar mi match».": [
+  "Job brought from your browser. Review the text and click “Analyze my match”.",
+  "Vaga trazida do seu navegador. Revise o texto e toque em “Analisar meu match”."
+ ],
+ "Arrástralo a tu barra de marcadores; luego tócalo estando en la página de la oferta.": [
+  "Drag it to your bookmarks bar; then click it while on the job page.",
+  "Arraste-o para a barra de favoritos; depois clique nele estando na página da vaga."
+ ],
+ "Leyendo la página…": [
+  "Reading the page…",
+  "Lendo a página…"
+ ],
+ "El portal no deja leerla: buscando la misma oferta en el sitio de la empresa…": [
+  "The site won't let it be read: looking for the same job on the company's site…",
+  "O portal não deixa ler: buscando a mesma vaga no site da empresa…"
+ ],
+ "LinkedIn no dejó leer la oferta. Ábrela, toca «Ver más» en la descripción, copia el texto y pégalo abajo.": [
+  "LinkedIn wouldn't let the job be read. Open it, click “See more” in the description, copy the text and paste it below.",
+  "O LinkedIn não deixou ler a vaga. Abra-a, toque em “Ver mais” na descrição, copie o texto e cole abaixo."
  ]
 }

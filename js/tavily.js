@@ -2,8 +2,8 @@
 // ofertas y luego la IA elegida (Claude o Gemini) solo lee esos resultados, lo que sale mucho más barato
 // que la búsqueda web integrada de la IA. Cada usuario usa su propia clave.
 
-import { ErrorIA, modoServicio } from "./ia.js?v=202612071435";
-import * as S from "./servicio.js?v=202612071435";
+import { ErrorIA, modoServicio } from "./ia.js?v=202612111730";
+import * as S from "./servicio.js?v=202612111730";
 
 const URL_TAVILY = "https://api.tavily.com/search";
 
@@ -40,6 +40,38 @@ export async function buscarTavily(clave, consulta, { senal, maxResultados = 10,
   return ((datos && datos.results) || []).map(x => ({
     titulo: x.title || "", url: x.url || "", contenido: (x.content || "").slice(0, 1200), fecha: x.published_date || "",
   }));
+}
+
+/** Dirección más fácil de leer para algunos portales (LinkedIn: la página pública de la oferta, sin sesión). */
+export function urlParaLeer(url) {
+  try {
+    const u = new URL(url);
+    if (/(^|\.)linkedin\.com$/i.test(u.hostname)) {
+      const id = (u.searchParams.get("currentJobId") || (u.pathname.match(/(\d{8,})\/?$/) || [])[1]);
+      if (id) return `https://www.linkedin.com/jobs/view/${id}`;
+    }
+  } catch { /* sigue */ }
+  return url;
+}
+
+/** Lee el texto de una página con Tavily Extract (1 crédito básico; 2 avanzado). Devuelve "" si no pudo. */
+export async function extraerTavily(clave, url, { senal } = {}) {
+  const avanzado = /linkedin\.com|indeed\.|glassdoor\.|myworkdayjobs\.com|computrabajo|bumeran/i.test(url);
+  let r;
+  try {
+    r = await fetch("https://api.tavily.com/extract", {
+      method: "POST", signal: senal,
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + clave },
+      body: JSON.stringify({ urls: [url], extract_depth: avanzado ? "advanced" : "basic", format: "text", timeout: 30 }),
+    });
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw new ErrorIA("No hay conexión con Tavily.", "tavily_red");
+  }
+  const datos = await r.json().catch(() => null);
+  if (!r.ok) throw errorTavily(r.status, datos);
+  const res = ((datos && datos.results) || [])[0];
+  return (res && res.raw_content) || "";
 }
 
 export async function probarTavily(clave) {

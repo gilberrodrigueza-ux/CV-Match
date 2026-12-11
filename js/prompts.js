@@ -328,6 +328,34 @@ Devuelve SOLO:
 Si la página no se puede abrir o no contiene una oferta, devuelve {"accesible": false}.`;
 }
 
+export function promptExtraerTexto(url, texto) {
+  return `Este es el texto de la página ${url}. Extrae la oferta de empleo (ignora menús, avisos de cookies,
+botones, ofertas "similares" y el resto de la página).
+
+Devuelve SOLO:
+{"titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
+ "descripcion": "texto completo de la oferta: responsabilidades, requisitos, deseables, beneficios, ubicación/restricciones",
+ "accesible": true}
+Si el texto no contiene la oferta (por ejemplo, solo una pantalla de inicio de sesión), devuelve {"accesible": false}.
+
+TEXTO DE LA PÁGINA:
+${texto}`;
+}
+
+export function promptBuscarOferta(o) {
+  return `No se pudo abrir esta oferta: ${o.url}
+Puesto: ${o.titulo || "?"} · Empresa: ${o.empresa || "?"} · Ubicación: ${o.ubicacion || "?"}
+
+Búscala en internet: la misma oferta suele estar publicada en el portal de empleo de la empresa (Workday, Greenhouse,
+Lever, SmartRecruiters, su página de carreras) o en otras bolsas. Ábrela y extrae su texto. Debe ser la MISMA oferta
+(mismo puesto, empresa y ciudad); si no la encuentras con certeza, no uses otra parecida.
+
+Devuelve SOLO:
+{"titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
+ "descripcion": "texto completo de la oferta", "url_encontrada": "", "accesible": true}
+Si no la encuentras, devuelve {"accesible": false}.`;
+}
+
 // ---------- Mejorar mi perfil: diagnóstico del CV ----------
 export const SISTEMA_DIAGNOSTICO = `Eres un reclutador senior y coach de carrera. Revisas un CV con ojo crítico y honesto, como lo
 haría un reclutador en sus primeros 30 segundos y un ATS. Señalas puntos negativos concretos y cómo corregirlos.

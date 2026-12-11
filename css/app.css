@@ -1,4 +1,4 @@
-@import url("cv.css?v=202612071435");
+@import url("cv.css?v=202612111730");
 /* CV Match web — tinta azul sobre papel frío; el puntaje de match funciona como un sello. */
 :root {
   --tinta: #17233A;
@@ -251,3 +251,7 @@ a.gasto:hover, a.gasto:focus-visible { color: #fff; border-color: #fff; }
 .idioma-ui:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .barra .idioma-ui { width: auto; flex: none; margin-left: 4px; }
 a.gasto { white-space: nowrap; }
+details.marcador { margin: 4px 0 14px; padding: 10px 14px; border: 1px dashed var(--linea); border-radius: var(--radio); }
+details.marcador summary { cursor: pointer; font-weight: 600; }
+details.marcador ol { margin: 10px 0 6px; padding-left: 20px; display: grid; gap: 8px; }
+details.marcador a.boton { cursor: grab; }

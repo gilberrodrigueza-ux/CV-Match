@@ -1,12 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612071435";
-import * as A from "./almacen.js?v=202612071435";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612071435";
-import * as S from "./servicio.js?v=202612071435";
-import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612071435";
-import * as P from "./prompts.js?v=202612071435";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612071435";
-import { buscarTavily, probarTavily, consultasTavily } from "./tavily.js?v=202612071435";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612071435";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612111730";
+import * as A from "./almacen.js?v=202612111730";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612111730";
+import * as S from "./servicio.js?v=202612111730";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612111730";
+import * as P from "./prompts.js?v=202612111730";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612111730";
+import { buscarTavily, probarTavily, consultasTavily, extraerTavily, urlParaLeer } from "./tavily.js?v=202612111730";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612111730";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -67,6 +67,8 @@ function enrutar() {
   if (!perfil && v !== "inicio" && v !== "asistente") v = "inicio";
   if (perfil && !perfil.cvTexto && v !== "asistente" && v !== "inicio") v = "asistente";
   if (v === "plan" && !modoServicio()) v = "buscar";
+  // Oferta traída con el marcador antes de entrar al perfil: se abre en Adaptar apenas hay perfil.
+  if (ofertaImportada && perfil && perfil.cvTexto && v !== "adaptar") { location.hash = "#/adaptar/importada"; return; }
   $("#nav").hidden = !perfil || v === "asistente";
   $("#nav-plan").hidden = !modoServicio();
   $$("#nav a").forEach(a => a.classList.toggle("activo", a.dataset.vista === v));
@@ -976,8 +978,44 @@ function tarjetaOferta(o) {
 }
 
 // ---------------------------------------------------------------- adaptar
+// ---------------------------------------------------------------- traer ofertas desde el navegador (marcador)
+// El marcador corre en la página de la oferta, con la sesión del usuario (LinkedIn, Workday…), toma el texto
+// y abre CV Match con ese texto en la dirección (#/adaptar/marcador?d=...). Nada pasa por un servidor.
+let ofertaImportada = leerOfertaMarcador();
+
+function leerOfertaMarcador() {
+  const m = location.hash.match(/^#\/adaptar\/marcador\?d=(.+)$/);
+  if (!m) return null;
+  history.replaceState(null, "", location.pathname + location.search + "#/adaptar/importada");
+  try {
+    const d = JSON.parse(decodeURIComponent(m[1]));
+    const txt = v => (typeof v === "string" ? v : "").trim();
+    const o = { titulo: txt(d.titulo).slice(0, 200), empresa: txt(d.empresa).slice(0, 120), url: urlSegura(txt(d.url)) ? txt(d.url).slice(0, 600) : "",
+      descripcion: txt(d.texto).slice(0, 40000) };
+    return o.descripcion.length > 100 ? o : null;
+  } catch { return null; }
+}
+
+function codigoMarcador() {
+  const app = location.origin + location.pathname;
+  const js = `(()=>{const A=${JSON.stringify(app)};
+const L=s=>{for(const x of s){const e=document.querySelector(x);if(e&&e.innerText.trim().length>200)return e.innerText.trim()}return""};
+const U=s=>{for(const x of s){const e=document.querySelector(x);if(e&&e.innerText.trim())return e.innerText.trim().split(String.fromCharCode(10))[0]}return""};
+const sel=String(getSelection()).trim();
+const t=sel.length>200?sel:(L([".jobs-description__content","#job-details",".jobs-box__html-content",".show-more-less-html__markup",".description__text","[data-automation-id=jobPostingDescription]",".job__description",".posting-page","#content","article","main"])||document.body.innerText.trim());
+const d={titulo:U([".job-details-jobs-unified-top-card__job-title",".top-card-layout__title","[data-automation-id=jobPostingHeader]","h1"]),empresa:U([".job-details-jobs-unified-top-card__company-name",".topcard__org-name-link",".topcard__flavor"]),url:location.href,texto:t.slice(0,30000)};
+const w=window.open(A+"#/adaptar/marcador?d="+encodeURIComponent(JSON.stringify(d)),"_blank");
+if(!w)alert("CV Match: permite las ventanas emergentes de este sitio y vuelve a tocar el marcador.");})();`;
+  return "javascript:" + encodeURIComponent(js.replace(/\n/g, ""));
+}
+
 function vistaAdaptar(id) {
-  const oferta = id ? perfil.ofertas.find(o => o.id === id) || perfil.historial.find(h => h.id === id)?.oferta : null;
+  let oferta = id && id !== "importada" ? perfil.ofertas.find(o => o.id === id) || perfil.historial.find(h => h.id === id)?.oferta : null;
+  if (id === "importada" && ofertaImportada) {
+    oferta = { id: A.nuevoId(), ubicacion: "", ...ofertaImportada };
+    ofertaImportada = null;
+    setTimeout(() => aviso("Oferta traída desde tu navegador. Revisa el texto y toca «Analizar mi match»."), 50);
+  }
   const s = { oferta: oferta ? structuredClone(oferta) : { id: A.nuevoId(), titulo: "", empresa: "", url: "", descripcion: "" }, analisis: null, resultado: null };
   if (oferta && !oferta.descripcion && oferta.resumen) s.oferta.descripcion = "";
   app.innerHTML = `
@@ -1008,14 +1046,27 @@ function pintarOfertaAdaptar(s) {
       <label class="campo ancho"><span>Enlace de la oferta</span>
         <span class="en-linea"><input id="a-url" type="url" value="${esc(o.url)}" placeholder="https://...">
         <button class="secundario" id="a-traer">Traer texto de la oferta</button></span>
-        <small>Funciona con la mayoría de portales. Si alguno no deja leerla (LinkedIn a veces), copia y pega el texto abajo.</small></label>
+        <small>Funciona con la mayoría de portales. Si alguno no deja leerla (LinkedIn a veces), usa el marcador de abajo o copia y pega el texto.</small></label>
     </div>
+    <details class="marcador">
+      <summary>Traer la oferta desde tu navegador (LinkedIn y portales donde tienes sesión)</summary>
+      <ol>
+        <li>Arrastra este botón a tu barra de marcadores (en Firefox: Ctrl+Mayús+B muestra la barra): <a class="boton secundario" id="a-marcador" href="#">CV Match: traer oferta</a></li>
+        <li>Abre la oferta en LinkedIn (o en cualquier portal) con tu sesión, como siempre.</li>
+        <li>Toca el marcador. Se abre CV Match con el texto de la oferta listo para analizar.</li>
+      </ol>
+      <p class="nota">Si el marcador no encuentra la descripción, selecciona el texto de la oferta con el mouse y vuelve a tocarlo: usa lo que tengas seleccionado.
+        Funciona en Firefox, Chrome y Edge. El texto va directo de esa pestaña a CV Match, sin pasar por ningún servidor.</p>
+    </details>
     <label class="campo"><span>Texto de la oferta ${corta && o.resumen ? '<small class="error">— solo hay un resumen; trae o pega la oferta completa para un mejor resultado</small>' : ""}</span>
       <textarea id="a-jd" rows="10" placeholder="Pega aquí la descripción completa del puesto">${esc(o.descripcion || o.resumen || "")}</textarea></label>
     <div class="acciones"><button class="primario" id="a-analizar">Analizar mi match</button><span class="nota" id="a-estado"></span></div>`;
   $("#a-url").oninput = e => { o.url = e.target.value.trim(); };
   $("#a-jd").oninput = e => { o.descripcion = e.target.value; };
   $("#a-traer").onclick = () => traerOferta(s);
+  const m = $("#a-marcador");
+  m.href = codigoMarcador();
+  m.onclick = e => { e.preventDefault(); aviso("Arrástralo a tu barra de marcadores; luego tócalo estando en la página de la oferta.", "info"); };
   $("#a-analizar").onclick = () => analizar(s);
   if (urlSegura(o.url) && corta && !s.intentoTraer) { s.intentoTraer = true; traerOferta(s); }
 }
@@ -1027,13 +1078,34 @@ async function traerOferta(s) {
   est.textContent = "Leyendo la oferta desde el enlace…";
   $("#a-traer").disabled = true;
   try {
-    const r = await llamarJSON({
-      perfil, tarea: "extraer_oferta", modelo: modeloBarato(perfil, proveedorDe(perfil.modeloBusqueda)), sistema: P.SISTEMA_EXTRACTOR, maxTokens: 6000,
-      mensaje: P.promptExtraer(o.url), herramientas: ["fetch"], alGastar: gastar,
-    });
-    const d = r.json || {};
-    if (d.accesible === false || !d.descripcion) throw new Error("La página no se pudo leer. Copia y pega el texto de la oferta.");
+    const modelo = modeloBarato(perfil, proveedorDe(perfil.modeloBusqueda));
+    const base = { perfil, tarea: "extraer_oferta", modelo, sistema: P.SISTEMA_EXTRACTOR, maxTokens: 8000, claves: ["accesible"], alGastar: gastar };
+    const sirve = d => d && d.accesible !== false && (d.descripcion || "").length > 200;
+    let d = null;
+    // 1) Tavily Extract lee muchas páginas que la IA no puede abrir (LinkedIn público, Workday…), y la IA solo ordena el texto.
+    if (perfil.tavilyKey && !modoServicio()) {
+      try {
+        est.textContent = "Leyendo la página…";
+        const texto = await extraerTavily(perfil.tavilyKey, urlParaLeer(o.url));
+        if (!modoServicio()) perfil.gasto.tavily = (perfil.gasto.tavily || 0) + 1;
+        if (texto.length > 300) d = (await llamarJSON({ ...base, mensaje: P.promptExtraerTexto(o.url, texto.slice(0, 60000)) })).json;
+      } catch (e) { if (e.name === "AbortError") throw e; console.warn("Tavily Extract:", e.message); }
+    }
+    // 2) La IA abre la página con su propia herramienta.
+    if (!sirve(d) && puedeUsarWeb(modelo)) {
+      est.textContent = "Leyendo la oferta desde el enlace…";
+      d = (await llamarJSON({ ...base, mensaje: P.promptExtraer(urlParaLeer(o.url)), herramientas: ["fetch"] })).json;
+    }
+    // 3) Si el portal no deja leerla (LinkedIn a veces), se busca la misma oferta en el portal de la empresa.
+    if (!sirve(d) && puedeUsarWeb(modelo) && o.titulo && o.empresa) {
+      est.textContent = "El portal no deja leerla: buscando la misma oferta en el sitio de la empresa…";
+      d = (await llamarJSON({ ...base, maxTokens: 9000, mensaje: P.promptBuscarOferta(o), herramientas: ["busqueda", "fetch"] })).json;
+    }
+    if (!sirve(d)) throw new Error(/linkedin\.com/i.test(o.url)
+      ? "LinkedIn no dejó leer la oferta. Ábrela, toca «Ver más» en la descripción, copia el texto y pégalo abajo."
+      : "La página no se pudo leer. Copia y pega el texto de la oferta.");
     o.descripcion = d.descripcion;
+    if (d.url_encontrada && urlSegura(d.url_encontrada)) o.urlEmpresa = d.url_encontrada;
     for (const k of ["titulo", "empresa", "ubicacion", "modalidad"]) if (d[k] && !o[k]) o[k] = d[k];
     est.textContent = "✓ Oferta cargada.";
     pintarOfertaAdaptar(s);
