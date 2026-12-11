@@ -2,9 +2,9 @@
 // La contraseña real nunca sale del navegador: a Supabase se le manda un secreto derivado de ella,
 // y el perfil se cifra antes de subirlo.
 
-import { SERVICIO } from "./config.js?v=202612111730";
-import * as C from "./cifrado.js?v=202612111730";
-import { idioma } from "./i18n.js?v=202612111730";
+import { SERVICIO } from "./config.js?v=202612111735";
+import * as C from "./cifrado.js?v=202612111735";
+import { idioma } from "./i18n.js?v=202612111735";
 
 const K_SESION = "cvm.sesion";
 const K_DEK = "cvm.dek";

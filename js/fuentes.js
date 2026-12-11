@@ -55,7 +55,29 @@ export function ubicacionSirve(ubic, perfil) {
  * "worldwide") o la evaluación con IA confirmó que acepta candidatos desde su país. Si la oferta está
  * restringida a otro país, o no hay forma de saberlo, no se muestra.
  */
+// Frases con las que los portales avisan que una oferta ya no recibe postulaciones (español, inglés, portugués).
+const CERRADA = [
+  "no longer accepting applications", "not accepting applications", "no longer accepting applicants", "applications are closed",
+  "applications closed", "application window has closed", "this job is no longer available", "this job has expired", "job has been closed",
+  "this position has been filled", "position has been filled", "this posting has expired", "posting is closed", "this job is closed",
+  "the job you are looking for is no longer", "job is no longer open", "no longer open", "role has been filled", "this requisition is closed",
+  "ya no acepta solicitudes", "ya no se aceptan solicitudes", "ya no acepta postulaciones", "ya no recibe postulaciones", "no recibe más postulaciones",
+  "no acepta más solicitudes", "no se aceptan más postulaciones", "oferta ya no está disponible", "la oferta ha expirado", "oferta cerrada",
+  "vacante cerrada", "vacante ya fue cubierta", "proceso cerrado", "postulaciones cerradas", "convocatoria cerrada",
+  "não aceita mais candidaturas", "vaga encerrada", "vaga expirada", "inscrições encerradas", "candidaturas encerradas", "esta vaga não está mais disponível",
+];
+/** true si el texto (o la oferta) dice que ya no recibe postulaciones. */
+export function ofertaCerrada(x) {
+  if (x && typeof x === "object") {
+    if (x.cerrada === true) return true;
+    x = [x.titulo, x.estado, x.resumen, x.descripcion].filter(Boolean).join(" \n ");
+  }
+  const t = (x || "").toLowerCase().replace(/\s+/g, " ");
+  return CERRADA.some(f => t.includes(f));
+}
+
 export function ofertaSirve(o, perfil) {
+  if (ofertaCerrada(o)) return false;
   const donde = [o.ubicacion, o.restriccion_remoto].filter(Boolean).join(" · ");
   const u = ubicacionSirve(donde, perfil);
   if (u === false || o.elegible === false) return false;

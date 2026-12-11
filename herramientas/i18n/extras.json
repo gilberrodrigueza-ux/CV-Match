@@ -202,5 +202,17 @@
  "LinkedIn no dejó leer la oferta. Ábrela, toca «Ver más» en la descripción, copia el texto y pégalo abajo.": [
   "LinkedIn wouldn't let the job be read. Open it, click “See more” in the description, copy the text and paste it below.",
   "O LinkedIn não deixou ler a vaga. Abra-a, toque em “Ver mais” na descrição, copie o texto e cole abaixo."
+ ],
+ "Esta oferta ya no recibe postulaciones: la quité de tus ofertas.": [
+  "This job no longer accepts applications: I removed it from your jobs.",
+  "Esta vaga não recebe mais candidaturas: tirei das suas vagas."
+ ],
+ "Ojo: esta oferta dice que ya no recibe postulaciones.": [
+  "Heads up: this job says it no longer accepts applications.",
+  "Atenção: esta vaga diz que não recebe mais candidaturas."
+ ],
+ "ofertas que ya no reciben postulaciones.": [
+  "jobs that no longer accept applications.",
+  "vagas que não recebem mais candidaturas."
  ]
 }

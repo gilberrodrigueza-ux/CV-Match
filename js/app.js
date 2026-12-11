@@ -1,12 +1,12 @@
-import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612111730";
-import * as A from "./almacen.js?v=202612111730";
-import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612111730";
-import * as S from "./servicio.js?v=202612111730";
-import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612111730";
-import * as P from "./prompts.js?v=202612111730";
-import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve } from "./fuentes.js?v=202612111730";
-import { buscarTavily, probarTavily, consultasTavily, extraerTavily, urlParaLeer } from "./tavily.js?v=202612111730";
-import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612111730";
+import { CAMPOS, MODALIDADES, REGIONES, areasDe, nombreArea } from "./catalogo.js?v=202612111735";
+import * as A from "./almacen.js?v=202612111735";
+import { llamar, llamarJSON, probarClave, probarPropio, puedeUsarWeb, MODELOS, ErrorIA, proveedorDe, tieneClave, modeloBarato, NOMBRE_PROVEEDOR, modoServicio } from "./ia.js?v=202612111735";
+import * as S from "./servicio.js?v=202612111735";
+import { iniciar as iniciarIdioma, locale } from "./i18n.js?v=202612111735";
+import * as P from "./prompts.js?v=202612111735";
+import { BOLSAS, buscarEnBolsas, buscarEnEmpresas, reconocerPortal, ATS_SOPORTADOS, claveOferta, claveEmpresaPuesto, tituloExcluido, coincideTitulo, ofertaSirve, ubicacionSirve, ofertaCerrada } from "./fuentes.js?v=202612111735";
+import { buscarTavily, probarTavily, consultasTavily, extraerTavily, urlParaLeer } from "./tavily.js?v=202612111735";
+import { leerArchivoCV, cvHTML, cvDocx, cartaDocx, descargar, nombreSeguro, imprimirCV } from "./documentos.js?v=202612111735";
 
 // ---------------------------------------------------------------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -906,11 +906,13 @@ async function buscar() {
     guardar();
     if (nuevas.length) {
       // Solo se guardan las que pueden ser para su ubicación; las que no, quedan como vistas para no volver a traerlas.
-      const descartadas = nuevas.filter(o => !ofertaSirve(o, perfil) && (o.puntaje != null || ubicacionSirve([o.ubicacion, o.restriccion_remoto].filter(Boolean).join(" · "), perfil) === false));
+      const descartadas = nuevas.filter(o => ofertaCerrada(o) || !ofertaSirve(o, perfil) && (o.puntaje != null || ubicacionSirve([o.ubicacion, o.restriccion_remoto].filter(Boolean).join(" · "), perfil) === false));
       if (descartadas.length) {
         perfil.vistas.push(...descartadas.map(o => o.clave).filter(Boolean));
         for (const o of descartadas) nuevas.splice(nuevas.indexOf(o), 1);
-        paso(`Se dejaron fuera ${descartadas.length} ofertas que no aceptan candidatos desde ${perfil.pais || "tu país"}.`);
+        const nCerradas = descartadas.filter(o => ofertaCerrada(o)).length;
+        if (descartadas.length - nCerradas) paso(`Se dejaron fuera ${descartadas.length - nCerradas} ofertas que no aceptan candidatos desde ${perfil.pais || "tu país"}.`);
+        if (nCerradas) paso(`Se dejaron fuera ${nCerradas} ofertas que ya no reciben postulaciones.`);
       }
       nuevas.sort((a, b) => (b.puntaje ?? -1) - (a.puntaje ?? -1));
       perfil.ofertas = [...nuevas, ...perfil.ofertas];
@@ -1009,12 +1011,26 @@ if(!w)alert("CV Match: permite las ventanas emergentes de este sitio y vuelve a 
   return "javascript:" + encodeURIComponent(js.replace(/\n/g, ""));
 }
 
+/** Una oferta cerrada sale de la lista y queda como vista, para que la búsqueda no la vuelva a traer. */
+function marcarCerrada(o) {
+  o.cerrada = true;
+  const i = perfil.ofertas.findIndex(x => x.id === o.id);
+  if (i >= 0) {
+    const clave = perfil.ofertas[i].clave;
+    perfil.ofertas.splice(i, 1);
+    if (clave && !perfil.vistas.includes(clave)) perfil.vistas.push(clave);
+  }
+  guardar();
+}
+
 function vistaAdaptar(id) {
   let oferta = id && id !== "importada" ? perfil.ofertas.find(o => o.id === id) || perfil.historial.find(h => h.id === id)?.oferta : null;
   if (id === "importada" && ofertaImportada) {
     oferta = { id: A.nuevoId(), ubicacion: "", ...ofertaImportada };
     ofertaImportada = null;
-    setTimeout(() => aviso("Oferta traída desde tu navegador. Revisa el texto y toca «Analizar mi match»."), 50);
+    const cerrada = ofertaCerrada(oferta.descripcion);
+    setTimeout(() => cerrada ? aviso("Ojo: esta oferta dice que ya no recibe postulaciones.", "error")
+      : aviso("Oferta traída desde tu navegador. Revisa el texto y toca «Analizar mi match»."), 50);
   }
   const s = { oferta: oferta ? structuredClone(oferta) : { id: A.nuevoId(), titulo: "", empresa: "", url: "", descripcion: "" }, analisis: null, resultado: null };
   if (oferta && !oferta.descripcion && oferta.resumen) s.oferta.descripcion = "";
@@ -1106,6 +1122,15 @@ async function traerOferta(s) {
       : "La página no se pudo leer. Copia y pega el texto de la oferta.");
     o.descripcion = d.descripcion;
     if (d.url_encontrada && urlSegura(d.url_encontrada)) o.urlEmpresa = d.url_encontrada;
+    if (d.cerrada === true || ofertaCerrada(d.descripcion)) {
+      marcarCerrada(o);
+      est.textContent = "Esta oferta ya no recibe postulaciones: la quité de tus ofertas.";
+      est.className = "nota error";
+      pintarOfertaAdaptar(s);
+      $("#a-estado").textContent = "Esta oferta ya no recibe postulaciones: la quité de tus ofertas.";
+      $("#a-estado").className = "nota error";
+      return;
+    }
     for (const k of ["titulo", "empresa", "ubicacion", "modalidad"]) if (d[k] && !o[k]) o[k] = d[k];
     est.textContent = "✓ Oferta cargada.";
     pintarOfertaAdaptar(s);

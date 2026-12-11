@@ -112,7 +112,8 @@ Cómo buscar (máximo 6 búsquedas):
 - Para remoto usa términos como "remote", "remoto", "work from anywhere", "${p.region || "LATAM"}" y el país del candidato.
 - Si busca remoto, haz AL MENOS UNA búsqueda que combine el puesto con "remote" y "${p.pais}" (ej. "${(area.consulta || area.nombre).split(/\s+OR\s+/i)[0]} remote ${p.pais}"),
   y otra con "remote LATAM" o "Latin America". Incluye plataformas que contratan desde Latinoamérica: ${PLATAFORMAS_REMOTO_LATAM}.${extra ? "\n" + extra : ""}
-- Descarta páginas de listados genéricos sin una oferta concreta, ofertas cerradas o de más de 6 semanas.
+- Descarta páginas de listados genéricos sin una oferta concreta, de más de 6 semanas, y ofertas cerradas: las que dicen
+  "No longer accepting applications", "ya no acepta solicitudes", "position filled", "expirada" o similar.
 - Descarta lo que claramente NO sea elegible según las reglas de dónde puede trabajar.
 
 Devuelve SOLO este JSON (máximo 8 ofertas, las más relevantes primero; [] si no encontraste ninguna real):
@@ -143,7 +144,8 @@ RESULTADOS:
 ${lista}
 
 Extrae las ofertas de empleo concretas (una página de UNA vacante, o un listado donde se identifique claramente
-un puesto y una empresa). Descarta: artículos, listados genéricos sin puesto concreto, ofertas cerradas, de más
+un puesto y una empresa). Descarta: artículos, listados genéricos sin puesto concreto, ofertas cerradas (las que dicen
+"No longer accepting applications", "ya no acepta solicitudes", "position filled", "expirada" o similar), de más
 de 6 semanas, o que claramente no sean elegibles para el candidato.
 
 Devuelve SOLO este JSON (el campo "r" es el número del resultado de donde sale la oferta):
@@ -324,7 +326,8 @@ export function promptExtraer(url) {
 Devuelve SOLO:
 {"titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
  "descripcion": "texto completo de la oferta: responsabilidades, requisitos, deseables, beneficios, ubicación/restricciones",
- "accesible": true}
+ "cerrada": false, "accesible": true}
+"cerrada" es true si la página dice que la oferta ya no recibe postulaciones (cerrada, expirada, puesto cubierto).
 Si la página no se puede abrir o no contiene una oferta, devuelve {"accesible": false}.`;
 }
 
@@ -335,7 +338,8 @@ botones, ofertas "similares" y el resto de la página).
 Devuelve SOLO:
 {"titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
  "descripcion": "texto completo de la oferta: responsabilidades, requisitos, deseables, beneficios, ubicación/restricciones",
- "accesible": true}
+ "cerrada": false, "accesible": true}
+"cerrada" es true si la página dice que la oferta ya no recibe postulaciones (cerrada, expirada, puesto cubierto).
 Si el texto no contiene la oferta (por ejemplo, solo una pantalla de inicio de sesión), devuelve {"accesible": false}.
 
 TEXTO DE LA PÁGINA:
@@ -352,7 +356,8 @@ Lever, SmartRecruiters, su página de carreras) o en otras bolsas. Ábrela y ext
 
 Devuelve SOLO:
 {"titulo": "", "empresa": "", "ubicacion": "", "modalidad": "remoto|hibrido|presencial|desconocido",
- "descripcion": "texto completo de la oferta", "url_encontrada": "", "accesible": true}
+ "descripcion": "texto completo de la oferta", "url_encontrada": "", "cerrada": false, "accesible": true}
+"cerrada" es true si la oferta ya no recibe postulaciones.
 Si no la encuentras, devuelve {"accesible": false}.`;
 }
 
